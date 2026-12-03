@@ -1,0 +1,18 @@
+# 联动检查守卫：Host 半注册工具、命令与运行时提醒，Client 半注册会话视图与面板。
+# 只 insert 自己的一行，不覆盖官方行，内核升级时字段不会失配。
+- insert:
+    - id: linkage-guard
+      name: 'dsh-linkage-guard'
+      config:
+        enabled: true
+        maxNudges: 2
+        writeTools:
+          - write
+          - edit
+          - apply_patch
+          - notebook_edit
+        commandTools:
+          - pwsh
+          - bash
+          - shell
+          - terminal

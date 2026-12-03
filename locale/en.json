@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Linkage check",
+    "description": "Conversation view that makes the change-impact checklist obligatory after edits, with pending files, evidence and history on one panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}

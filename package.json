@@ -1,0 +1,59 @@
+{
+  "name": "dsh-linkage-guard",
+  "version": "0.1.0",
+  "description": "Runtime-enforced change impact checklist for DeepSeek Harness: after a file change, the agent must walk a configurable checklist and settle it with evidence before the turn can close.",
+  "type": "module",
+  "license": "MIT",
+  "author": "jietouxiu5",
+  "homepage": "https://github.com/jietouxiu5/dsh-linkage-guard#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jietouxiu5/dsh-linkage-guard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jietouxiu5/dsh-linkage-guard/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "change-impact",
+    "checklist",
+    "guard",
+    "review"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "docs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}
