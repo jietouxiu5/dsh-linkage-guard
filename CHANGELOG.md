@@ -1,44 +1,96 @@
-# 变更记录
+# Changelog / 变更记录
 
-## 0.2.0（2026-12-05）
+English summaries first, Chinese details follow under「中文变更记录」.
+
+## English
+
+### 0.2.1 (2026-12-05)
+
+- Ship this changelog inside the npm package (`files` now includes `CHANGELOG.md`) and add English summaries.
+
+### 0.2.0 (2026-12-05)
+
+- Redesigned panel: ring progress at the top, vertical checklist rows with expandable evidence, file chips, timeline history.
+- Styles are injected once as CSS (`lg2-` prefix) instead of inline style objects; hover, expand animation and theme variables are kept.
+
+### 0.1.7 (2026-12-05)
+
+- Removed the temporary diagnostics added in 0.1.5.
+- Fixed turn resolution: changes now record `state.turn` from `turn/start` instead of the `turnOf` helper that returns 0 on DSH 0.2.2, so the end-of-turn reminder fires again (verified in a real turn).
+
+### 0.1.6 (2026-12-05)
+
+- Root cause fix: the recorded turn was 0 while `turn-stopping` carried the real turn number, so the reminder was skipped.
+
+### 0.1.5 (2026-12-05)
+
+- Temporary diagnostics build writing each branch to `storages/linkage-guard/debug.log`.
+
+### 0.1.4 (2026-12-05)
+
+- Checklist evidence and history entries are expandable; history now stores per-item status and evidence.
+
+### 0.1.3 (2026-12-05)
+
+- `record` settles automatically once every enabled item is recorded; `finish` remains for step-by-step recording.
+
+### 0.1.2 (2026-12-05)
+
+- End-of-turn reminder wording now tells the agent to continue unfinished work before settling.
+
+### 0.1.1 (2026-12-05)
+
+- Removed the mid-task inject; reminders fire only at turn end.
+
+### 0.1.0 (2026-12-04)
+
+- First public release: configurable checklist (`items`), mechanical scan, panel, history, MIT license.
+
+## 中文变更记录
+
+### 0.2.1（2026-12-05）
+
+- 把 CHANGELOG 打进 npm 包（`files` 增加 `CHANGELOG.md`），并补英文摘要。
+
+### 0.2.0（2026-12-05）
 
 - 面板重新设计：顶部环形进度（已登记项/启用项）加状态与统计；检查项改为纵向列表（图标、名称、结论、单行证据，点击展开全文）；改动文件改为标签；历史改为时间线，点击展开当次证据与文件。
 - 样式改为一次性注入的 CSS（`lg2-` 前缀），保留 hover、展开动画与主题变量，不再使用内联样式对象。
 
-## 0.1.7（2026-12-05）
+### 0.1.7（2026-12-05）
 
 - 删除 0.1.5 的临时诊断日志，收尾提醒回到干净实现。
 - 修复回合号读取：登记改动时优先用 `turn/start` 记下的 `state.turn`，不再依赖在当前版本上返回 0 的 `turnOf`。收尾提醒恢复正常触发，已在真实回合验证。
 
-## 0.1.6（2026-12-05）
+### 0.1.6（2026-12-05）
 
 - 修复收尾提醒不触发的根因：登记改动时用 `turnOf(agent)` 读当前回合号，在 0.2.2 上返回 0，导致 `turn-stopping` 因回合号不匹配而跳过。改为优先用 `turn/start` 事件记下的 `state.turn`。
 - 保留 0.1.5 的诊断日志，确认修复后删除。
 
-## 0.1.5（2026-12-05）
+### 0.1.5（2026-12-05）
 
 - 临时诊断版：在 `tools/result`、`markPending`、`turn/start`、`turn-stopping` 各分支写入 `$DSH_HOME/storages/linkage-guard/debug.log`，用于定位收尾提醒不触发的原因。定位完成后删除。
 
-## 0.1.4（2026-12-05）
+### 0.1.4（2026-12-05）
 
 - 面板证据可展开：检查项卡片点一下展开完整证据；历史记录点一下展开当次的文件清单与六项证据。
 - 历史记录开始保存每项的 status 与 evidence（旧记录只有文件清单）。
 
-## 0.1.3（2026-12-05）
+### 0.1.3（2026-12-05）
 
 - `record` 一次登记齐全时自动结算：写历史、清 pending、直接返回检查报告，不再要求再调一次 `finish`。`finish` 仍保留给分步登记的场景。
 - 消除「模型刚把六项 record 完、准备 finish 的瞬间被收尾提醒催一次」的时机问题。
 
-## 0.1.2（2026-12-05）
+### 0.1.2（2026-12-05）
 
 - 收尾提醒文案改成条件式：明确「如果还有没做完的工作，先继续做完，不要现在结算；任务全部完成后，再走最后一步」。避免模型收到提醒后打断任务先结算。
 
-## 0.1.1（2026-12-05）
+### 0.1.1（2026-12-05）
 
 - 修复：任务没做完就收到「立刻结算」提醒，打断正在做的工作。去掉写文件后的提前 `agent.inject`，改为只在回合收尾（`agent/turn-stopping`）时提醒；提醒文案改成「任务已经完成的话，现在做最后一步」。
 - README 与 DETAIL 同步说明：提醒只在收尾触发，任务中途不打扰。
 
-## 0.1.0（2026-12-04）
+### 0.1.0（2026-12-04）
 
 首个公开发布版，在本地 1.2.0 的基础上做了三处改动。
 
@@ -46,7 +98,7 @@
 - 「索引与缓存」通用化：有知识库时对比 vault 与索引时间，没有时改为扫构建产物目录与锁文件，不再输出「跳过」。
 - 发布准备：包名改为 `dsh-linkage-guard`，去掉 `private`，补 `LICENSE`、英文 README、`.gitignore`，`engines` 标明 DSH 版本范围。
 
-## 1.2.0（2026-12-04）
+### 1.2.0（2026-12-04，本地开发版）
 
 - 视图 UI 重做：去掉重复的大标题，顶部改成状态工具条（状态胶囊、上次检查、checks / waived / missed 计数、刷新与扫描按钮）。
 - 六项检查改成两列自适应网格卡片，左侧色条表示结论，证据最多三行，超出省略。
@@ -54,19 +106,19 @@
 - 内容宽度从 800 放宽到 980，内边距收紧，一屏能看到更多内容。
 - 顶部统计标签跟随界面语言（中文显示「通过 / 豁免 / 未结算」）。
 
-## 1.1.1（2026-12-04）
+### 1.1.1（2026-12-04，本地开发版）
 
 - 修语义：`na` 只表示本轮没有这类改动，不是「不适用」。面板文案从「不适用」改成「无此类改动」，finish 报告与 status 文本同步。
 - 工具参数与 SKILL 写清 pass / fail / na 的边界：查不了但写明依据的用 `pass`，不要用 `na` 逃过去。
 
-## 1.1.0（2026-12-04）
+### 1.1.0（2026-12-04，本地开发版）
 
 - 入口从左侧栏改为会话视图：注册 `conversation.view`，id 为 `linkage`，在会话头部的 View 标签里与「对话」「轨迹」并列。理由是联动检查按会话隔离，左侧栏入口不随会话切换。
 - 视图直接使用 owner 注入的 `sessionId`，不再自己从会话列表里挑当前会话。
 - 面板布局适配会话内容区，收紧内边距与标题字号。
 - 删除 `sidebar.panellist` 与 `main` 两个左侧栏注册。
 
-## 1.0.0（2026-12-04）
+### 1.0.0（2026-12-04，本地开发版）
 
 首个版本。
 
