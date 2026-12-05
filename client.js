@@ -284,6 +284,8 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [scan, setScan] = useState('')
       const [copied, setCopied] = useState(false)
+      const [expandedItem, setExpandedItem] = useState(null)
+      const [expandedHistory, setExpandedHistory] = useState(null)
 
       const run = useCallback(async (line) => {
         const result = await appCtx.remote.commands.execute(sessionId, line, [])
@@ -405,12 +407,22 @@ window.__ModuleLoader__.load({
                   : result.status === 'fail'
                     ? t('itemFail')
                     : t('itemNa')
-              return h('div', { key: item.id, style: itemCard(color) }, [
+              const open = expandedItem === item.id
+              return h('div', {
+                key: item.id,
+                style: { ...itemCard(color), cursor: 'pointer' },
+                onClick: () => setExpandedItem(open ? null : item.id),
+              }, [
                 h('div', { key: 'head', style: itemHead }, [
                   h('span', { key: 'name', style: itemName }, item.label),
                   h('span', { key: 'state', style: pill(color) }, text),
                 ]),
-                h('p', { key: 'evidence', style: itemEvidence }, result === undefined ? '（未登记）' : result.evidence),
+                h('p', {
+                  key: 'evidence',
+                  style: open
+                    ? { ...itemEvidence, display: 'block', WebkitLineClamp: 'unset', overflow: 'visible' }
+                    : itemEvidence,
+                }, result === undefined ? '（未登记）' : result.evidence),
               ])
             })),
         ]),
@@ -446,17 +458,41 @@ window.__ModuleLoader__.load({
                 : entry.verdict === 'failed' || entry.verdict === 'missed'
                   ? 'var(--dsw-alias-state-danger-primary)'
                   : 'var(--dsw-alias-label-secondary)'
+              const key = `${entry.at}-${index}`
+              const open = expandedHistory === key
+              const labels = new Map(items.map((item) => [item.id, item.label]))
               return h('div', {
-                key: `${entry.at}-${index}`,
-                style: { ...historyRow, borderTop: index === 0 ? 'none' : historyRow.borderTop },
+                key,
+                style: {
+                  ...historyRow,
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  cursor: 'pointer',
+                  borderTop: index === 0 ? 'none' : historyRow.borderTop,
+                },
+                onClick: () => setExpandedHistory(open ? null : key),
               }, [
-                h('span', { key: 'left', style: { display: 'flex', alignItems: 'center', gap: 8 } }, [
-                  dot(color),
-                  h('code', { key: 'time', style: mono }, timeText(entry.at)),
-                  h('span', { key: 'verdict' }, verdictText(entry.verdict, t)),
+                h('div', { key: 'line', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } }, [
+                  h('span', { key: 'left', style: { display: 'flex', alignItems: 'center', gap: 8 } }, [
+                    dot(color),
+                    h('code', { key: 'time', style: mono }, timeText(entry.at)),
+                    h('span', { key: 'verdict' }, verdictText(entry.verdict, t)),
+                  ]),
+                  h('span', { key: 'files', style: { ...mono, flex: 'none', color: 'var(--dsw-alias-label-secondary)' } },
+                    `${entry.files?.length ?? 0} files${entry.nudges ? ` · nudge ${entry.nudges}` : ''}`),
                 ]),
-                h('span', { key: 'files', style: { ...mono, flex: 'none', color: 'var(--dsw-alias-label-secondary)' } },
-                  `${entry.files?.length ?? 0} files${entry.nudges ? ` · nudge ${entry.nudges}` : ''}`),
+                open
+                  ? h('div', { key: 'detail', style: { display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 8 } }, [
+                      ...(entry.items ?? []).map((it) => h('div', { key: `i-${it.id}`, style: { fontSize: 12, lineHeight: 1.6 } }, [
+                        h('strong', { key: 'n' }, `${labels.get(it.id) ?? it.id}：`),
+                        h('span', { key: 'e' }, `${it.status === 'pass' ? t('itemPass') : it.status === 'fail' ? t('itemFail') : t('itemNa')}。${it.evidence}`),
+                      ])),
+                      ...(entry.files ?? []).slice(0, 20).map((file, i) => h('code', {
+                        key: `f-${i}`,
+                        style: { ...mono, fontSize: 11.5, wordBreak: 'break-all', color: 'var(--dsw-alias-label-secondary)' },
+                      }, `${file.path} +${file.added ?? 0} -${file.deleted ?? 0}`)),
+                    ])
+                  : null,
               ])
             })),
         ]),

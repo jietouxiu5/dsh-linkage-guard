@@ -765,7 +765,7 @@ function settlePending(ctx, agent, state, opts, notes) {
   }
   state.pending = null
   if (verdict === 'passed') state.checks += 1
-  recordHistory(state, { verdict, files, nudges: pending.nudges }, opts.historyLimit)
+  recordHistory(state, { verdict, files, nudges: pending.nudges, items }, opts.historyLimit)
   const lines = [
     `# 联动检查报告`,
     '',
