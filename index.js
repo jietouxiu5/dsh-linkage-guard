@@ -876,6 +876,27 @@ async function runAction(ctx, agent, args, opts) {
     return { ok: true, text: `已把 ${files.length} 个文件重新登记为待检查（第 ${state.turn} 轮），并已提醒模型处理。` }
   }
 
+  if (action === 'recheck-all') {
+    const missed = state.history.filter((item) => item.verdict === 'missed' && item.rechecked !== true)
+    if (missed.length === 0) return { ok: true, text: '没有需要补检查的未结算记录。' }
+    const files = []
+    for (const entry of missed) {
+      for (const file of entry.files ?? []) {
+        if (file && typeof file.path === 'string') files.push(file)
+      }
+      entry.rechecked = true
+    }
+    if (files.length === 0) return { ok: false, text: '这些未结算记录没有文件清单，无法补检查。' }
+    markPending(state, 'recheck', state.turn, files)
+    const unique = new Set(files.map((file) => file.path))
+    try {
+      agent.followup(userMessage(`【联动检查 · 补检查】用户一次补上了 ${missed.length} 条未结算记录，共 ${unique.size} 个文件已放回待检查列表。请调用 linkage_check：先 run 取证据，再 record 登记各检查项，结算后给出结论。`))
+    } catch {
+      // 唤醒失败时用户仍可在对话里手动触发。
+    }
+    return { ok: true, text: `已把 ${missed.length} 条未结算记录的 ${unique.size} 个文件重新登记为待检查（第 ${state.turn} 轮），并已提醒模型处理。` }
+  }
+
   if (action === 'waive') {
     const reason = String(args.reason ?? '').trim()
     if (reason.length < 8) return { ok: false, text: 'waive 需要 reason，写清为什么本轮没有持久化改动（至少 8 个字）。' }
@@ -1093,6 +1114,10 @@ export function apply(ctx, config) {
       if (action === 'recheck') {
         const at = text.slice(head.length).trim()
         const outcome = await runAction(ctx, agent, { action: 'recheck', at }, opts)
+        return { kind: outcome.ok ? 'success' : 'error', text: outcome.text }
+      }
+      if (action === 'recheck-all') {
+        const outcome = await runAction(ctx, agent, { action: 'recheck-all' }, opts)
         return { kind: outcome.ok ? 'success' : 'error', text: outcome.text }
       }
       if (action === 'run' || action === 'record' || action === 'finish') {

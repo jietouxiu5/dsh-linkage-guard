@@ -4,6 +4,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 
 ## English
 
+### 0.4.0 (2026-12-05)
+
+- Add a "Recheck all" button and `/linkage recheck-all`: it puts every un-rechecked missed entry back into the pending list at once and wakes the agent to settle them.
+
 ### 0.3.2 (2026-12-05)
 
 - Fix the recheck reminder not waking the agent: `inject` only queues a message without waking the model, so switch to `followup`, which opens a new turn.
@@ -59,6 +63,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 - First public release: configurable checklist (`items`), mechanical scan, panel, history, MIT license.
 
 ## 中文变更记录
+
+### 0.4.0（2026-12-05）
+
+- 新增「全部补检查」按钮与 `/linkage recheck-all`：一次把所有还没补过的未结算记录放回待检查列表，并唤醒模型处理，不用逐条点。
 
 ### 0.3.2（2026-12-05）
 

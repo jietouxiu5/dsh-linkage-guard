@@ -66,6 +66,7 @@ window.__ModuleLoader__.load({
       statMissed: '未结算',
       expandHint: '点击展开证据',
       recheck: '补检查',
+      recheckAll: '全部补检查',
       changes: '改动',
       noPending: '当前没有待检查的改动',
     }
@@ -117,6 +118,7 @@ window.__ModuleLoader__.load({
       statMissed: 'unsettled',
       expandHint: 'Click to expand evidence',
       recheck: 'Recheck',
+      recheckAll: 'Recheck all',
       changes: 'Changes',
       noPending: 'Nothing pending',
     }
@@ -493,6 +495,20 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const doRecheckAll = async () => {
+        if (sessionId === undefined || busy) return
+        setBusy(true)
+        setMessage(undefined)
+        try {
+          setMessage(await run('/linkage recheck-all'))
+          await reload()
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : String(error))
+        } finally {
+          setBusy(false)
+        }
+      }
+
       const copy = async () => {
         try {
           await navigator.clipboard.writeText(scan)
@@ -547,6 +563,9 @@ window.__ModuleLoader__.load({
               ]),
         ]),
         h('div', { key: 'actions', className: 'lg2-hero-actions' }, [
+          payload !== null && (payload.stats?.missed ?? 0) > 0
+            ? h('button', { key: 'recheckAll', type: 'button', className: 'lg2-btn', onClick: doRecheckAll, disabled: sessionId === undefined || busy }, t('recheckAll'))
+            : null,
           h('button', { key: 'scan', type: 'button', className: 'lg2-btn lg2-btn-primary', onClick: doScan, disabled: sessionId === undefined || busy }, busy ? t('running') : t('run')),
           h('button', { key: 'refresh', type: 'button', className: 'lg2-btn', onClick: reload, disabled: sessionId === undefined || busy }, t('refresh')),
         ]),
