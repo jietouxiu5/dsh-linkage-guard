@@ -4,6 +4,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 
 ## English
 
+### 0.3.2 (2026-12-05)
+
+- Fix the recheck reminder not waking the agent: `inject` only queues a message without waking the model, so switch to `followup`, which opens a new turn.
+
 ### 0.3.1 (2026-12-05)
 
 - Recheck now also notifies the agent: after a history entry is put back into the pending list, an injected reminder tells the model to run the scan, record the items and settle.
@@ -55,6 +59,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 - First public release: configurable checklist (`items`), mechanical scan, panel, history, MIT license.
 
 ## 中文变更记录
+
+### 0.3.2（2026-12-05）
+
+- 修复补检查提醒没有反应：`inject` 只把消息放进队列、不唤醒模型，改用 `followup`，它会开启新的回合。
 
 ### 0.3.1（2026-12-05）
 

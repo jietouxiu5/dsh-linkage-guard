@@ -869,9 +869,9 @@ async function runAction(ctx, agent, args, opts) {
     if (files.length === 0) return { ok: false, text: '这条记录没有文件清单，无法补检查。' }
     markPending(state, 'recheck', state.turn, files)
     try {
-      agent.inject(userMessage(`【联动检查 · 补检查】用户把历史记录（${at}）里的 ${files.length} 个文件重新放回了待检查列表。请调用 linkage_check：先 run 取证据，再 record 登记各检查项，结算后给出结论。`))
+      agent.followup(userMessage(`【联动检查 · 补检查】用户把历史记录（${at}）里的 ${files.length} 个文件重新放回了待检查列表。请调用 linkage_check：先 run 取证据，再 record 登记各检查项，结算后给出结论。`))
     } catch {
-      // 注入失败时用户仍可在对话里手动触发。
+      // 唤醒失败时用户仍可在对话里手动触发。
     }
     return { ok: true, text: `已把 ${files.length} 个文件重新登记为待检查（第 ${state.turn} 轮），并已提醒模型处理。` }
   }
