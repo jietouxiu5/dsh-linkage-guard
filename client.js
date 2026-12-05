@@ -199,11 +199,26 @@ window.__ModuleLoader__.load({
       .lg2-stat { display: flex; flex-direction: column; gap: 1px; }
       .lg2-stat b { font-size: 16.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
       .lg2-stat span { font-size: 10.5px; color: var(--dsw-alias-label-secondary); letter-spacing: .02em; }
-      .lg2-hero-actions { display: flex; flex-direction: column; gap: 7px; flex: none; }
+      .lg2-hero-actions { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+      .lg2-lang {
+        position: absolute;
+        top: 12px;
+        right: 14px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--dsw-alias-border-l1);
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 11px;
+        font-family: inherit;
+        cursor: pointer;
+        transition: color .15s ease, border-color .15s ease;
+      }
+      .lg2-lang:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
 
       .lg2-btn {
         padding: 7px 14px;
-        border-radius: 10px;
+        border-radius: 999px;
         font-size: 12px;
         cursor: pointer;
         border: 1px solid var(--dsw-alias-border-l2);
@@ -563,6 +578,12 @@ window.__ModuleLoader__.load({
       ])
 
       const hero = h('section', { key: 'hero', className: 'lg2-hero' }, [
+        h('button', {
+          key: 'lang',
+          type: 'button',
+          className: 'lg2-lang',
+          onClick: () => setLang(lang === 'en' ? 'zh' : 'en'),
+        }, lang === 'en' ? '中文' : 'EN'),
         ring,
         h('div', { key: 'main', className: 'lg2-hero-main' }, [
           h('div', { key: 'status', className: 'lg2-hero-status' }, [
@@ -586,12 +607,6 @@ window.__ModuleLoader__.load({
               ]),
         ]),
         h('div', { key: 'actions', className: 'lg2-hero-actions' }, [
-          h('button', {
-            key: 'lang',
-            type: 'button',
-            className: 'lg2-btn',
-            onClick: () => setLang(lang === 'en' ? 'zh' : 'en'),
-          }, lang === 'en' ? '中文' : 'EN'),
           payload !== null && (payload.stats?.missed ?? 0) > 0
             ? h('button', { key: 'recheckAll', type: 'button', className: 'lg2-btn', onClick: doRecheckAll, disabled: sessionId === undefined || busy }, t('recheckAll'))
             : null,
