@@ -3,121 +3,103 @@
 ## 0.5.1（2026-12-05）
 
 - 语言切换补全：检查项名称（同类展示点、反向逻辑等）也跟随面板语言切换；证据文字是模型写的原文，不做翻译。
-
 - The language switch now covers the check names too; evidence text stays as the model wrote it.
 
 ## 0.5.0（2026-12-05）
 
 - 面板新增语言切换按钮（EN / 中文）：只切换面板内文案，不影响 DSH 全局语言。
-
 - Add a language switch button (EN / 中文) in the panel: it only switches the panel's own copy, not the global DSH locale.
 
 ## 0.4.3（2026-12-05）
 
 - 补过的未结算记录，历史里直接把结论文字显示为「已补」（绿色），不再保留「未结算」加徽章。
-
 - A rechecked missed entry now shows「已补」as its verdict text (green) instead of keeping「未结算」plus a badge.
 
 ## 0.4.2（2026-12-05）
 
 - 面板的「未结算」改为「还没补的未结算记录数」：补一条减一条；补过的历史记录显示「已补」标记，不再混在待处理里。
-
 - The panel's "unsettled" count now means un-rechecked missed entries: rechecking one decrements it, and rechecked entries carry a badge instead of staying in the to-do count.
 
 ## 0.4.1（2026-12-05）
 
 - 修复补检查被吞掉：补检查生成的待检查列表在 `turn/start` 时被记成新的未结算并清空，模型还没看到就没了。现在打上标记，把它归到即将开始的回合，不再误记。
-
 - Fix recheck being swallowed: the pending list created by recheck was recorded as a new missed entry by `turn/start` and cleared before the agent could see it. The pending list is now flagged as belonging to the next turn.
 
 ## 0.4.0（2026-12-05）
 
 - 新增「全部补检查」按钮与 `/linkage recheck-all`：一次把所有还没补过的未结算记录放回待检查列表，并唤醒模型处理，不用逐条点。
-
 - Add a "Recheck all" button and `/linkage recheck-all`: it puts every un-rechecked missed entry back into the pending list at once and wakes the agent to settle them.
 
 ## 0.3.2（2026-12-05）
 
 - 修复补检查提醒没有反应：`inject` 只把消息放进队列、不唤醒模型，改用 `followup`，它会开启新的回合。
-
 - Fix the recheck reminder not waking the agent: `inject` only queues a message without waking the model, so switch to `followup`, which opens a new turn.
 
 ## 0.3.1（2026-12-05）
 
 - 补检查会主动提醒模型：把历史记录放回待检查列表后，注入一条提醒，让模型接着跑扫描、登记检查项并结算，用户不用再开口。
-
 - Recheck now also notifies the agent: after a history entry is put back into the pending list, an injected reminder tells the model to run the scan, record the items and settle.
 
 ## 0.3.0（2026-12-05）
 
 - 新增「补检查」：命令 `/linkage recheck <历史时间>`，面板历史条目展开后也有按钮。它把该条记录的文件清单重新登记回待检查列表，之前漏结算的轮次可以事后补查。
-
 - Add `/linkage recheck <timestamp>` and a "Recheck" button on each history entry: it puts that entry's file list back into the pending checklist, so a missed turn can still be checked afterwards.
 
 ## 0.2.1（2026-12-05）
 
 - 把 CHANGELOG 打进 npm 包（`files` 增加 `CHANGELOG.md`），并补英文摘要。
-
 - Ship this changelog inside the npm package (`files` now includes `CHANGELOG.md`) and add English summaries.
 
 ## 0.2.0（2026-12-05）
 
 - 面板重新设计：顶部环形进度（已登记项/启用项）加状态与统计；检查项改为纵向列表（图标、名称、结论、单行证据，点击展开全文）；改动文件改为标签；历史改为时间线，点击展开当次证据与文件。
-- 样式改为一次性注入的 CSS（`lg2-` 前缀），保留 hover、展开动画与主题变量，不再使用内联样式对象。
-
 - Redesigned panel: ring progress at the top, vertical checklist rows with expandable evidence, file chips, timeline history.
+- 样式改为一次性注入的 CSS（`lg2-` 前缀），保留 hover、展开动画与主题变量，不再使用内联样式对象。
 - Styles are injected once as CSS (`lg2-` prefix) instead of inline style objects; hover, expand animation and theme variables are kept.
 
 ## 0.1.7（2026-12-05）
 
 - 删除 0.1.5 的临时诊断日志，收尾提醒回到干净实现。
-- 修复回合号读取：登记改动时优先用 `turn/start` 记下的 `state.turn`，不再依赖在当前版本上返回 0 的 `turnOf`。收尾提醒恢复正常触发，已在真实回合验证。
-
 - Removed the temporary diagnostics added in 0.1.5.
+- 修复回合号读取：登记改动时优先用 `turn/start` 记下的 `state.turn`，不再依赖在当前版本上返回 0 的 `turnOf`。收尾提醒恢复正常触发，已在真实回合验证。
 - Fixed turn resolution: changes now record `state.turn` from `turn/start` instead of the `turnOf` helper that returns 0 on DSH 0.2.2, so the end-of-turn reminder fires again (verified in a real turn).
 
 ## 0.1.6（2026-12-05）
 
 - 修复收尾提醒不触发的根因：登记改动时用 `turnOf(agent)` 读当前回合号，在 0.2.2 上返回 0，导致 `turn-stopping` 因回合号不匹配而跳过。改为优先用 `turn/start` 事件记下的 `state.turn`。
-- 保留 0.1.5 的诊断日志，确认修复后删除。
-
 - Root cause fix: the recorded turn was 0 while `turn-stopping` carried the real turn number, so the reminder was skipped.
+- 保留 0.1.5 的诊断日志，确认修复后删除。
 - Kept the 0.1.5 diagnostics until the fix was verified, then removed them.
 
 ## 0.1.5（2026-12-05）
 
 - 临时诊断版：在 `tools/result`、`markPending`、`turn/start`、`turn-stopping` 各分支写入 `$DSH_HOME/storages/linkage-guard/debug.log`，用于定位收尾提醒不触发的原因。定位完成后删除。
-
 - Temporary diagnostics build writing each branch to `storages/linkage-guard/debug.log`, used to locate why the end-of-turn reminder did not fire.
 
 ## 0.1.4（2026-12-05）
 
 - 面板证据可展开：检查项卡片点一下展开完整证据；历史记录点一下展开当次的文件清单与六项证据。
-- 历史记录开始保存每项的 status 与 evidence（旧记录只有文件清单）。
-
 - Checklist evidence and history entries are expandable.
+- 历史记录开始保存每项的 status 与 evidence（旧记录只有文件清单）。
 - History now stores per-item status and evidence.
 
 ## 0.1.3（2026-12-05）
 
 - `record` 一次登记齐全时自动结算：写历史、清 pending、直接返回检查报告，不再要求再调一次 `finish`。`finish` 仍保留给分步登记的场景。
-- 消除「模型刚把六项 record 完、准备 finish 的瞬间被收尾提醒催一次」的时机问题。
-
 - `record` settles automatically once every enabled item is recorded; `finish` remains for step-by-step recording.
+- 消除「模型刚把六项 record 完、准备 finish 的瞬间被收尾提醒催一次」的时机问题。
 - Remove the timing issue where the agent got nudged right after recording all six items.
 
 ## 0.1.2（2026-12-05）
 
 - 收尾提醒文案改成条件式：明确「如果还有没做完的工作，先继续做完，不要现在结算；任务全部完成后，再走最后一步」。避免模型收到提醒后打断任务先结算。
-
 - End-of-turn reminder wording now tells the agent to continue unfinished work before settling.
 
 ## 0.1.1（2026-12-05）
 
 - 修复：任务没做完就收到「立刻结算」提醒，打断正在做的工作。去掉写文件后的提前 `agent.inject`，改为只在回合收尾（`agent/turn-stopping`）时提醒；提醒文案改成「任务已经完成的话，现在做最后一步」。
-- README 与 DETAIL 同步说明：提醒只在收尾触发，任务中途不打扰。
-
 - Removed the mid-task inject; reminders fire only at turn end.
+- README 与 DETAIL 同步说明：提醒只在收尾触发，任务中途不打扰。
 - README and DETAIL updated to match.
 
 ## 0.1.0（2026-12-04）
@@ -125,47 +107,41 @@
 首个公开发布版，在本地 1.2.0 的基础上做了三处改动。
 
 - 检查项可裁剪：新增 `items` 配置，默认仍为六项；留空或写错 id 时回退到全部默认项。
-- 「索引与缓存」通用化：有知识库时对比 vault 与索引时间，没有时改为扫构建产物目录与锁文件，不再输出「跳过」。
-- 发布准备：包名改为 `dsh-linkage-guard`，去掉 `private`，补 `LICENSE`、英文 README、`.gitignore`，`engines` 标明 DSH 版本范围。
-
-First public release, three changes on top of the local 1.2.0.
-
 - Configurable checklist via the `items` config key; empty or unknown ids fall back to all six.
+- 「索引与缓存」通用化：有知识库时对比 vault 与索引时间，没有时改为扫构建产物目录与锁文件，不再输出「跳过」。
 - The index/cache check is generalized: compare vault and index timestamps when a knowledge base exists, otherwise scan build artifacts and lockfiles.
+- 发布准备：包名改为 `dsh-linkage-guard`，去掉 `private`，补 `LICENSE`、英文 README、`.gitignore`，`engines` 标明 DSH 版本范围。
 - Publishing prep: renamed the package to `dsh-linkage-guard`, removed `private`, added `LICENSE`, an English README, `.gitignore`, and an `engines` range.
 
 ## 1.2.0（2026-12-04，本地开发版 / local dev）
 
 - 视图 UI 重做：去掉重复的大标题，顶部改成状态工具条（状态胶囊、上次检查、checks / waived / missed 计数、刷新与扫描按钮）。
-- 六项检查改成两列自适应网格卡片，左侧色条表示结论，证据最多三行，超出省略。
-- 待检查改动与历史改成紧凑列表，空状态用虚线框提示。
-- 内容宽度从 800 放宽到 980，内边距收紧，一屏能看到更多内容。
-- 顶部统计标签跟随界面语言（中文显示「通过 / 豁免 / 未结算」）。
-
 - Reworked the view UI: dropped the duplicate title and added a status toolbar.
+- 六项检查改成两列自适应网格卡片，左侧色条表示结论，证据最多三行，超出省略。
 - The six checks became responsive cards with a status color bar and clipped evidence.
+- 待检查改动与历史改成紧凑列表，空状态用虚线框提示。
 - Pending changes and history became compact lists with dashed empty states.
+- 内容宽度从 800 放宽到 980，内边距收紧，一屏能看到更多内容。
 - Widened the content column to 980 and tightened padding.
+- 顶部统计标签跟随界面语言（中文显示「通过 / 豁免 / 未结算」）。
 - Top stats follow the UI language.
 
 ## 1.1.1（2026-12-04，本地开发版 / local dev）
 
 - 修语义：`na` 只表示本轮没有这类改动，不是「不适用」。面板文案从「不适用」改成「无此类改动」，finish 报告与 status 文本同步。
-- 工具参数与 SKILL 写清 pass / fail / na 的边界：查不了但写明依据的用 `pass`，不要用 `na` 逃过去。
-
 - Semantics fix: `na` means "no such changes this turn", not "not applicable"; panel, report and status text were updated to match.
+- 工具参数与 SKILL 写清 pass / fail / na 的边界：查不了但写明依据的用 `pass`，不要用 `na` 逃过去。
 - Tool parameters and the skill now spell out the pass / fail / na boundaries.
 
 ## 1.1.0（2026-12-04，本地开发版 / local dev）
 
 - 入口从左侧栏改为会话视图：注册 `conversation.view`，id 为 `linkage`，在会话头部的 View 标签里与「对话」「轨迹」并列。理由是联动检查按会话隔离，左侧栏入口不随会话切换。
-- 视图直接使用 owner 注入的 `sessionId`，不再自己从会话列表里挑当前会话。
-- 面板布局适配会话内容区，收紧内边距与标题字号。
-- 删除 `sidebar.panellist` 与 `main` 两个左侧栏注册。
-
 - Moved the entry point from the sidebar to a session view (`conversation.view`, id `linkage`), because the guard is scoped per session.
+- 视图直接使用 owner 注入的 `sessionId`，不再自己从会话列表里挑当前会话。
 - The view uses the owner-injected `sessionId` instead of picking a session itself.
+- 面板布局适配会话内容区，收紧内边距与标题字号。
 - Panel layout adapted to the session content area.
+- 删除 `sidebar.panellist` 与 `main` 两个左侧栏注册。
 - Removed both sidebar registrations.
 
 ## 1.0.0（2026-12-04，本地开发版 / local dev）
@@ -173,19 +149,16 @@ First public release, three changes on top of the local 1.2.0.
 首个版本。
 
 - Host 半：`linkage_check` 工具（status、run、record、finish、waive、history、panel-url）、`/linkage` 命令、写操作登记、`agent.inject` 提前提醒、`agent/turn-stopping` 兜底强制。
-- 机械扫描：文件证据（大小、mtime、sha256）、关键词同类命中、Markdown 双链与相对链接、知识库索引新鲜度、git 改动面、可用校验脚本。
-- Client 半：左侧栏「联动检查」入口与面板（状态、待检查文件、六项结论、扫描结果、历史）。
-- 全局技能 `home\skills\linkage-check`：六项定义、证据写法、豁免条件与硬边界。
-- `home\AGENTS.md` 第 14 条补 `linkage_check` 工具引用。
-- 修复：`run` 的 `files` 参数与已登记文件按绝对路径去重，不再重复列同一文件。
-- 降低噪音：`.tmp`、`node_modules` 等 `ignorePaths` 目录下的写入不登记。
-
-First version.
-
 - Host half: the `linkage_check` tool, the `/linkage` command, write registration, early inject and the turn-stopping fallback.
+- 机械扫描：文件证据（大小、mtime、sha256）、关键词同类命中、Markdown 双链与相对链接、知识库索引新鲜度、git 改动面、可用校验脚本。
 - Mechanical scan: file stats and hashes, keyword hits, Markdown links, index freshness, git status and available test scripts.
+- Client 半：左侧栏「联动检查」入口与面板（状态、待检查文件、六项结论、扫描结果、历史）。
 - Client half: sidebar entry and panel.
+- 全局技能 `home\skills\linkage-check`：六项定义、证据写法、豁免条件与硬边界。
 - Global skill `home\skills\linkage-check`.
+- `home\AGENTS.md` 第 14 条补 `linkage_check` 工具引用。
 - Added the `linkage_check` reference to `home\AGENTS.md`.
+- 修复：`run` 的 `files` 参数与已登记文件按绝对路径去重，不再重复列同一文件。
 - Fix: dedupe the `run` files argument against registered files by absolute path.
+- 降低噪音：`.tmp`、`node_modules` 等 `ignorePaths` 目录下的写入不登记。
 - Reduced noise: writes under `ignorePaths` are not registered.
