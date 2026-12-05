@@ -981,10 +981,12 @@ export function apply(ctx, config) {
       }
       const dispose = agent.ctx.effect(() => {
         const offResult = agent.ctx.on('tools/result', (exec, result) => {
+          const toolName = String(exec.name ?? '')
+          if (!opts.writeTools.includes(toolName) && !opts.commandTools.includes(toolName)) return
           if (exec.agent?.id !== agent.id) return
           if (exec.name === 'linkage_check') return
           if (!writeLikeTool(opts, exec, result)) return
-          const turn = turnOf(agent)
+          const turn = state.turn || turnOf(agent)
           const cwd = workingDirectoryOf(ctx, agent)
           const files = filesFromToolCall(exec).filter((file) => !isIgnored(file.path, cwd, opts))
           if (files.length === 0) return
