@@ -939,8 +939,9 @@ function buildSteerText(state) {
   const files = pending === null ? [] : [...pending.files.values()]
   return [
     `【联动检查 · 本轮收尾】本轮改动还没有结算（第 ${pending?.nudges ?? 1} 次提醒，共 ${files.length} 个文件）。`,
-    '任务已经完成的话，现在做最后一步：linkage_check { action: "run" } 取证据，record 登记各检查项，finish 结算。',
-    '确认没有持久化改动就 waive 并说明理由。完成之前不要给出最终答复。',
+    '如果你还有没做完的工作，先继续做完，不要现在结算；任务全部完成后再走最后一步：',
+    'linkage_check { action: "run" } 取证据，record 登记各检查项，finish 结算。',
+    '确认没有持久化改动就 waive 并说明理由。结算完成之前不要给出最终答复。',
   ].join('\n')
 }
 
