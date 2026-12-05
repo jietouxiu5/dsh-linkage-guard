@@ -82,8 +82,8 @@ const TOOL_DESCRIPTION = `联动检查的机械执行入口。任何会改变状
 
 - status：查看本会话待检查的改动与上次检查结果
 - run：对改动文件与关键词做机械扫描，返回可粘贴进回复的证据
-- record：登记检查项的结论与证据
-- finish：结算本次检查，启用的检查项齐全才通过
+- record：登记检查项的结论与证据；一次登记齐全时自动结算
+- finish：结算本次检查，启用的检查项齐全才通过（record 已自动结算时无需再调用）
 - waive：声明本轮没有持久化改动并说明理由
 - history：最近检查记录
 - panel-url：把当前页面地址写入临时文件，供外部浏览器打开面板（地址含启动令牌，用完即删）`
@@ -735,6 +735,54 @@ function panelPayload(ctx, agent, state, opts) {
 // 动作
 // ---------------------------------------------------------------------------
 
+/**
+ * 结算当前待检查项：校验齐全、写历史、清 pending、生成报告。
+ * record 一次登记齐全时会自动调用它，finish 也走同一套逻辑。
+ */
+function settlePending(ctx, agent, state, opts, notes) {
+  const pending = state.pending
+  if (pending === null) return { ok: true, text: '当前没有待检查的改动，无需结算。' }
+  const recorded = pending.recorded ?? new Map()
+  const ids = activeItemIds(opts)
+  const missing = ids.filter((id) => !recorded.has(id))
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      text: `还有 ${missing.length} 项没有登记：${missing.map((id) => ITEM_LABELS[id]).join('、')}。请用 record 补齐后再结算。`,
+    }
+  }
+  const items = ids.map((id) => recorded.get(id))
+  const failed = items.filter((item) => item.status === 'fail')
+  const verdict = failed.length > 0 ? 'failed' : 'passed'
+  const files = [...pending.files.values()]
+  state.last = {
+    at: nowIso(),
+    verdict,
+    items,
+    files,
+    notes: typeof notes === 'string' ? notes : '',
+    nudges: pending.nudges,
+  }
+  state.pending = null
+  if (verdict === 'passed') state.checks += 1
+  recordHistory(state, { verdict, files, nudges: pending.nudges }, opts.historyLimit)
+  const lines = [
+    `# 联动检查报告`,
+    '',
+    `结论：${verdict === 'passed' ? '通过' : '发现问题（证据已保留，未修复前不要声称完成）'}`,
+    `时间：${fmtTime(Date.now())}`,
+    `改动文件：${files.length} 个${files.length === 0 ? '（本轮由人工发起）' : ''}`,
+    ...items.map((item) => `- ${ITEM_LABELS[item.id]}：${item.status === 'pass' ? '通过' : item.status === 'fail' ? '问题' : '无此类改动'}。${item.evidence}`),
+  ]
+  if (files.length > 0) {
+    const cwd = workingDirectoryOf(ctx, agent)
+    lines.push('', '改动清单：')
+    for (const file of files.slice(0, 30)) lines.push(`- ${relPath(cwd, file.path)}（+${file.added} -${file.deleted}）`)
+  }
+  if (state.last.notes) lines.push('', `补充：${state.last.notes}`)
+  return { ok: true, text: lines.join('\n') }
+}
+
 async function runAction(ctx, agent, args, opts) {
   const state = ensureState(agent)
   const action = String(args.action ?? '').trim()
@@ -801,51 +849,15 @@ async function runAction(ctx, agent, args, opts) {
     const lines = [`已登记 ${recorded.size}/${ids.length} 项。`]
     if (missing.length > 0) lines.push(`还缺：${missing.map((id) => ITEM_LABELS[id]).join('、')}`)
     if (rejected.length > 0) lines.push(`未接受：\n- ${rejected.join('\n- ')}`)
+    if (missing.length === 0 && rejected.length === 0) {
+      const settled = settlePending(ctx, agent, state, opts, args.notes)
+      return { ok: settled.ok, text: `检查项已全部登记，自动结算。\n\n${settled.text}` }
+    }
     return { ok: rejected.length === 0, text: lines.join('\n') }
   }
 
   if (action === 'finish') {
-    const pending = state.pending
-    if (pending === null) return { ok: true, text: '当前没有待检查的改动，无需结算。' }
-    const recorded = pending.recorded ?? new Map()
-    const ids = activeItemIds(opts)
-    const missing = ids.filter((id) => !recorded.has(id))
-    if (missing.length > 0) {
-      return {
-        ok: false,
-        text: `还有 ${missing.length} 项没有登记：${missing.map((id) => ITEM_LABELS[id]).join('、')}。请用 record 补齐后再 finish。`,
-      }
-    }
-    const items = ids.map((id) => recorded.get(id))
-    const failed = items.filter((item) => item.status === 'fail')
-    const verdict = failed.length > 0 ? 'failed' : 'passed'
-    const files = [...pending.files.values()]
-    state.last = {
-      at: nowIso(),
-      verdict,
-      items,
-      files,
-      notes: typeof args.notes === 'string' ? args.notes : '',
-      nudges: pending.nudges,
-    }
-    state.pending = null
-    if (verdict === 'passed') state.checks += 1
-    recordHistory(state, { verdict, files, nudges: pending.nudges }, opts.historyLimit)
-    const lines = [
-      `# 联动检查报告`,
-      '',
-      `结论：${verdict === 'passed' ? '通过' : '发现问题（证据已保留，未修复前不要声称完成）'}`,
-      `时间：${fmtTime(Date.now())}`,
-      `改动文件：${files.length} 个${files.length === 0 ? '（本轮由人工发起）' : ''}`,
-      ...items.map((item) => `- ${ITEM_LABELS[item.id]}：${item.status === 'pass' ? '通过' : item.status === 'fail' ? '问题' : '无此类改动'}。${item.evidence}`),
-    ]
-    if (files.length > 0) {
-      const cwd = workingDirectoryOf(ctx, agent)
-      lines.push('', '改动清单：')
-      for (const file of files.slice(0, 30)) lines.push(`- ${relPath(cwd, file.path)}（+${file.added} -${file.deleted}）`)
-    }
-    if (state.last.notes) lines.push('', `补充：${state.last.notes}`)
-    return { ok: true, text: lines.join('\n') }
+    return settlePending(ctx, agent, state, opts, args.notes)
   }
 
   if (action === 'waive') {
