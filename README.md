@@ -24,7 +24,7 @@ dsh-linkage-guard 把这条约定下沉到宿主层：
 |---|---|---|
 | 会话视图 | 会话头部 View 标签「联动检查」 | 看状态、待检查文件、各检查项证据、历史；手动触发机械扫描 |
 | 工具 `linkage_check` | 模型调用 | status / run / record / finish / waive / history |
-| 命令 `/linkage` | 输入框 | status / panel / check / waive / history |
+| 命令 `/linkage` | 输入框 | status / panel / check / waive / recheck / history |
 
 ## 默认检查项
 

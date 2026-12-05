@@ -860,6 +860,17 @@ async function runAction(ctx, agent, args, opts) {
     return settlePending(ctx, agent, state, opts, args.notes)
   }
 
+  if (action === 'recheck') {
+    const at = String(args.at ?? '').trim()
+    if (at === '') return { ok: false, text: 'recheck 需要历史记录的时间戳。' }
+    const entry = state.history.find((item) => item.at === at)
+    if (entry === undefined) return { ok: false, text: '没找到对应的历史记录，可能已被清理。' }
+    const files = (entry.files ?? []).filter((file) => file && typeof file.path === 'string')
+    if (files.length === 0) return { ok: false, text: '这条记录没有文件清单，无法补检查。' }
+    markPending(state, 'recheck', state.turn, files)
+    return { ok: true, text: `已把 ${files.length} 个文件重新登记为待检查（第 ${state.turn} 轮），接着 run、record 结算即可。` }
+  }
+
   if (action === 'waive') {
     const reason = String(args.reason ?? '').trim()
     if (reason.length < 8) return { ok: false, text: 'waive 需要 reason，写清为什么本轮没有持久化改动（至少 8 个字）。' }
@@ -1074,11 +1085,16 @@ export function apply(ctx, config) {
         const outcome = await runAction(ctx, agent, { action: 'waive', reason }, opts)
         return { kind: outcome.ok ? 'success' : 'error', text: outcome.text }
       }
+      if (action === 'recheck') {
+        const at = text.slice(head.length).trim()
+        const outcome = await runAction(ctx, agent, { action: 'recheck', at }, opts)
+        return { kind: outcome.ok ? 'success' : 'error', text: outcome.text }
+      }
       if (action === 'run' || action === 'record' || action === 'finish') {
-        return { kind: 'error', text: `/${action} 只对模型开放，请用 linkage_check 工具；面板可用的命令是 status、panel、check、waive、history。` }
+        return { kind: 'error', text: `/${action} 只对模型开放，请用 linkage_check 工具；面板可用的命令是 status、panel、check、waive、recheck、history。` }
       }
       if (action === 'help') {
-        return { kind: 'success', text: '用法：/linkage status | panel | check [文件...] | waive <理由> | history' }
+        return { kind: 'success', text: '用法：/linkage status | panel | check [文件...] | waive <理由> | recheck <历史时间> | history' }
       }
       const outcome = await runAction(ctx, agent, { action }, opts)
       return { kind: outcome.ok ? 'success' : 'error', text: outcome.text }

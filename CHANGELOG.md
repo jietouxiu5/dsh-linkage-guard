@@ -4,6 +4,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 
 ## English
 
+### 0.3.0 (2026-12-05)
+
+- Add `/linkage recheck <timestamp>` and a "Recheck" button on each history entry: it puts that entry's file list back into the pending checklist, so a missed turn can still be checked afterwards.
+
 ### 0.2.1 (2026-12-05)
 
 - Ship this changelog inside the npm package (`files` now includes `CHANGELOG.md`) and add English summaries.
@@ -47,6 +51,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 - First public release: configurable checklist (`items`), mechanical scan, panel, history, MIT license.
 
 ## 中文变更记录
+
+### 0.3.0（2026-12-05）
+
+- 新增「补检查」：命令 `/linkage recheck <历史时间>`，面板历史条目展开后也有按钮。它把该条记录的文件清单重新登记回待检查列表，之前漏结算的轮次可以事后补查。
 
 ### 0.2.1（2026-12-05）
 

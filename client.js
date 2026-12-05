@@ -65,6 +65,7 @@ window.__ModuleLoader__.load({
       statWaived: '豁免',
       statMissed: '未结算',
       expandHint: '点击展开证据',
+      recheck: '补检查',
       changes: '改动',
       noPending: '当前没有待检查的改动',
     }
@@ -115,6 +116,7 @@ window.__ModuleLoader__.load({
       statWaived: 'waived',
       statMissed: 'unsettled',
       expandHint: 'Click to expand evidence',
+      recheck: 'Recheck',
       changes: 'Changes',
       noPending: 'Nothing pending',
     }
@@ -651,6 +653,21 @@ window.__ModuleLoader__.load({
                         wordBreak: 'break-all',
                       },
                     }, `${file.path} +${file.added ?? 0} -${file.deleted ?? 0}`)),
+                    h('button', {
+                      key: 'recheck',
+                      type: 'button',
+                      className: 'lg2-btn',
+                      style: { alignSelf: 'flex-start', marginTop: 2 },
+                      onClick: async (event) => {
+                        event.stopPropagation()
+                        try {
+                          await run(`/linkage recheck ${entry.at}`)
+                          await reload()
+                        } catch (error) {
+                          setMessage(error instanceof Error ? error.message : String(error))
+                        }
+                      },
+                    }, t('recheck')),
                   ])
                 : null,
             ])
