@@ -5,8 +5,8 @@
  * 三件事：
  * 1. 观察：任何写文件、改配置、执行有副作用命令的工具结果，都会登记成本会话的待检查项；
  *    再叠加上内核 workspace/changes 事件里真实的改动文件清单。
- * 2. 强制：写完后用 agent.inject 提前提醒一次；若本轮结束前仍未结算，用 agent.steer 把提醒
- *    塞回同一轮，模型必须再做一步。每轮最多提醒 maxNudges 次，防止死循环。
+ * 2. 强制：本轮即将结束仍未结算时，用 agent.steer 把提醒塞回同一轮，模型必须再做一步。
+ *    每轮最多提醒 maxNudges 次，防止死循环。只在回合收尾时提醒，不在任务中途打断。
  * 3. 留证：linkage_check 工具负责机械扫描与检查项登记，finish 时校验启用的检查项齐全才允许结算。
  *
  * 取舍：
@@ -934,26 +934,12 @@ function applyChangeSummary(ctx, agent, state, turn, opts) {
   markPending(state, '', turn, files)
 }
 
-function buildInjectText(state) {
-  const files = state.pending === null ? [] : [...state.pending.files.values()]
-  const names = files.slice(0, 6).map((file) => path.basename(file.path)).join('、')
-  return [
-    `【联动检查提醒】本轮已经产生文件改动${files.length === 0 ? '' : `（${files.length} 个：${names}${files.length > 6 ? ' 等' : ''}）`}。`,
-    '结束本轮之前必须完成联动检查：',
-    '1. linkage_check { action: "run", keywords: [...] }，关键词填旧字段名、旧路径、旧函数名或被改动的文案。',
-    '2. linkage_check { action: "record", items: [...] }，每个启用的检查项都要写查了什么、看到什么。',
-    '3. linkage_check { action: "finish" } 结算。',
-    '如果本轮实际没有持久化改动，用 linkage_check { action: "waive", reason: "..." } 说明理由。',
-    '未结算时，运行时会在本轮结束前再次提醒。',
-  ].join('\n')
-}
-
 function buildSteerText(state) {
   const pending = state.pending
   const files = pending === null ? [] : [...pending.files.values()]
   return [
-    `【联动检查 · 运行时提醒】本轮改动还没有结算（第 ${pending?.nudges ?? 1} 次提醒，共 ${files.length} 个文件）。`,
-    '请立刻调用 linkage_check：先 run 取机械证据，再 record 登记各检查项，最后 finish 结算。',
+    `【联动检查 · 本轮收尾】本轮改动还没有结算（第 ${pending?.nudges ?? 1} 次提醒，共 ${files.length} 个文件）。`,
+    '任务已经完成的话，现在做最后一步：linkage_check { action: "run" } 取证据，record 登记各检查项，finish 结算。',
     '确认没有持久化改动就 waive 并说明理由。完成之前不要给出最终答复。',
   ].join('\n')
 }
@@ -990,14 +976,6 @@ export function apply(ctx, config) {
           const files = filesFromToolCall(exec).filter((file) => !isIgnored(file.path, cwd, opts))
           if (files.length === 0) return
           markPending(state, exec.name, turn, files)
-          if (!state.pending.notified) {
-            state.pending.notified = true
-            try {
-              agent.inject(userMessage(buildInjectText(state)))
-            } catch {
-              // inject 失败时仍有 turn-stopping 兜底。
-            }
-          }
         })
         const offEvent = agent.ctx.on('session/event', (_session, event) => {
           if (event.type !== 'turn/start') return

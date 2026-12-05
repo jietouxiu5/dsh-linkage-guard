@@ -13,8 +13,8 @@ LLM 编码代理有个老问题：你在 AGENTS.md 里写「每次改动都要�
 dsh-linkage-guard 把这条约定下沉到宿主层：
 
 1. **登记**：工具结果里出现写文件（`write`、`edit`、`apply_patch`）或命令里出现写痕迹（重定向、`Set-Content`、`git commit`、安装依赖等）时登记本会话的待检查项；同时读取内核 `workspace/changes` 事件里的真实改动文件清单。
-2. **提前提醒**：第一次登记后用 `agent.inject` 往下一步插一条提醒。
-3. **兜底强制**：本轮结束前若仍未结算，`agent/turn-stopping` 用 `agent.steer` 把提醒塞回同一轮，模型必须再做一步。每轮最多提醒 `maxNudges` 次，避免死循环。
+2. **收尾提醒**：本轮即将结束时若仍未结算，`agent/turn-stopping` 用 `agent.steer` 把提醒塞回同一轮，模型必须再做一步。任务中途不提醒，不打断正在做的工作。
+3. **限次**：每轮最多提醒 `maxNudges` 次，避免死循环。
 4. **结算**：`finish` 要求启用的检查项齐全，每项都要有结论与证据；`waive` 要求写明为什么本轮没有持久化改动。
 5. **留痕**：每次通过、豁免、未结算都写进面板历史与 `$DSH_HOME/storages/linkage-guard/history.json`。
 
