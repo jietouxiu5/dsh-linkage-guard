@@ -4,6 +4,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 
 ## English
 
+### 0.3.1 (2026-12-05)
+
+- Recheck now also notifies the agent: after a history entry is put back into the pending list, an injected reminder tells the model to run the scan, record the items and settle.
+
 ### 0.3.0 (2026-12-05)
 
 - Add `/linkage recheck <timestamp>` and a "Recheck" button on each history entry: it puts that entry's file list back into the pending checklist, so a missed turn can still be checked afterwards.
@@ -51,6 +55,10 @@ English summaries first, Chinese details follow under「中文变更记录」.
 - First public release: configurable checklist (`items`), mechanical scan, panel, history, MIT license.
 
 ## 中文变更记录
+
+### 0.3.1（2026-12-05）
+
+- 补检查会主动提醒模型：把历史记录放回待检查列表后，注入一条提醒，让模型接着跑扫描、登记检查项并结算，用户不用再开口。
 
 ### 0.3.0（2026-12-05）
 
