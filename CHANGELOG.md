@@ -1,5 +1,17 @@
 # 变更记录 / Changelog
 
+## 0.5.1（2026-12-05）
+
+- 语言切换补全：检查项名称（同类展示点、反向逻辑等）也跟随面板语言切换；证据文字是模型写的原文，不做翻译。
+
+- The language switch now covers the check names too; evidence text stays as the model wrote it.
+
+## 0.5.0（2026-12-05）
+
+- 面板新增语言切换按钮（EN / 中文）：只切换面板内文案，不影响 DSH 全局语言。
+
+- Add a language switch button (EN / 中文) in the panel: it only switches the panel's own copy, not the global DSH locale.
+
 ## 0.4.3（2026-12-05）
 
 - 补过的未结算记录，历史里直接把结论文字显示为「已补」（绿色），不再保留「未结算」加徽章。

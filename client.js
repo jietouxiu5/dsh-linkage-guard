@@ -68,6 +68,12 @@ window.__ModuleLoader__.load({
       recheck: '补检查',
       recheckAll: '全部补检查',
       rechecked: '已补',
+      'item-same-spots': '同类展示点与同源问题',
+      'item-reverse': '反向逻辑',
+      'item-persistence': '持久化',
+      'item-index': '索引与缓存',
+      'item-docs': '文档与配置',
+      'item-regression': '回归',
       changes: '改动',
       noPending: '当前没有待检查的改动',
     }
@@ -121,6 +127,12 @@ window.__ModuleLoader__.load({
       recheck: 'Recheck',
       recheckAll: 'Recheck all',
       rechecked: 'Rechecked',
+      'item-same-spots': 'Same spots / same source',
+      'item-reverse': 'Inverse logic',
+      'item-persistence': 'Persistence',
+      'item-index': 'Index and cache',
+      'item-docs': 'Docs and config',
+      'item-regression': 'Regression',
       changes: 'Changes',
       noPending: 'Nothing pending',
     }
@@ -447,7 +459,16 @@ window.__ModuleLoader__.load({
       return `${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}`
     }
 
-    function LinkageView({ sessionId, t }) {
+    function LinkageView({ sessionId, t: baseT }) {
+      const [lang, setLang] = useState(null)
+      const t = lang === null
+        ? baseT
+        : (key) => (lang === 'en' ? en : zh)[key] ?? baseT(key)
+      const labelOf = (item) => {
+        const key = `item-${item.id}`
+        const translated = t(key)
+        return translated === key ? item.label : translated
+      }
       const [payload, setPayload] = useState(null)
       const [message, setMessage] = useState(undefined)
       const [busy, setBusy] = useState(false)
@@ -565,6 +586,12 @@ window.__ModuleLoader__.load({
               ]),
         ]),
         h('div', { key: 'actions', className: 'lg2-hero-actions' }, [
+          h('button', {
+            key: 'lang',
+            type: 'button',
+            className: 'lg2-btn',
+            onClick: () => setLang(lang === 'en' ? 'zh' : 'en'),
+          }, lang === 'en' ? '中文' : 'EN'),
           payload !== null && (payload.stats?.missed ?? 0) > 0
             ? h('button', { key: 'recheckAll', type: 'button', className: 'lg2-btn', onClick: doRecheckAll, disabled: sessionId === undefined || busy }, t('recheckAll'))
             : null,
@@ -606,7 +633,7 @@ window.__ModuleLoader__.load({
               h('div', { key: 'icon', className: 'lg2-icon' }, state === 'pass' ? '✓' : state === 'fail' ? '!' : '·'),
               h('div', { key: 'main', className: 'lg2-row-main' }, [
                 h('div', { key: 'title', className: 'lg2-row-title' }, [
-                  h('b', { key: 'name' }, item.label),
+                  h('b', { key: 'name' }, labelOf(item)),
                   h('span', { key: 'verdict', className: 'lg2-verdict', 'data-state': state }, verdict),
                 ]),
                 h('p', { key: 'evidence', className: 'lg2-evidence' },
@@ -646,7 +673,7 @@ window.__ModuleLoader__.load({
             const key = `${entry.at}-${index}`
             const open = openHistory === key
             const items2 = entry.items ?? []
-            const labels = new Map(items.map((item) => [item.id, item.label]))
+            const labels = new Map(items.map((item) => [item.id, labelOf(item)]))
             return h('div', {
               key,
               className: 'lg2-tl',
