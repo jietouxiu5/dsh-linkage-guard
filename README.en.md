@@ -1,0 +1,112 @@
+# dsh-linkage-guard
+
+[![npm version](https://img.shields.io/npm/v/dsh-linkage-guard)](https://www.npmjs.com/package/dsh-linkage-guard)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-linkage-guard)](https://www.npmjs.com/package/dsh-linkage-guard)
+[![license](https://img.shields.io/npm/l/dsh-linkage-guard)](https://github.com/jietouxiu5/dsh-linkage-guard/blob/main/LICENSE)
+[![DSH](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4f6ef7)](https://github.com/deepseek-ai/deepseek-harness)
+
+> Turn "check what else your change touched" from a prompt convention into a runtime mechanism.
+
+A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin. After any file change, the agent must walk a configurable checklist, write down its evidence, and settle it before the turn can close. It is not a code reviewer: it makes the agent answer one question, **what else did this change touch, and where is the evidence.**
+
+**Language**: [English](README.en.md) · [中文](README.md)
+
+## Why it exists
+
+You write "always check the impact surface after a change" in `AGENTS.md`. The model agrees, then skips it when it is in a hurry. Documents rely on discipline, and discipline is unreliable.
+
+This plugin moves the rule into the host layer: a file write registers the change, an unsettled turn gets steered back once, settling requires evidence, and history is kept.
+
+## How it works
+
+1. **Register**: tool results that write files (`write`, `edit`, `apply_patch`) or commands with write traces (redirection, `Set-Content`, `git commit`, package installs) register the session's pending items; the host `workspace/changes` event supplies the real changed-file list.
+2. **End-of-turn nudge**: if the checklist is still unsettled when the turn is about to close, `agent/turn-stopping` steers a reminder back into the same turn. No interruption mid-task.
+3. **Bounded**: at most `maxNudges` reminders per turn.
+4. **Settle**: `record` settles automatically once every enabled item is recorded; `finish` remains for step-by-step recording. `waive` requires a written reason.
+5. **Trail**: passes, waivers and missed turns go to the panel history and `$DSH_HOME/storages/linkage-guard/history.json`.
+
+## The six checks
+
+All enabled by default; trim them with the `items` config key.
+
+| id | Check | What it looks at |
+|---|---|---|
+| `same-spots` | Same spots / same source | Keyword hits in the working directory: stale field names, paths, copy |
+| `reverse` | Inverse logic | `git status` and `git diff --stat`; non-git dirs state "cannot be verified mechanically" |
+| `persistence` | Persistence | Existence, size, mtime, sha256 of changed files |
+| `index` | Index and cache | Vault vs index timestamps when a knowledge base exists; otherwise build artifacts and lockfiles |
+| `docs` | Docs and config | Double links and relative links in changed Markdown |
+| `regression` | Regression | Available test or verification scripts in `package.json` |
+
+## Install
+
+```sh
+dsh plugin --profile <profile> add dsh-linkage-guard
+```
+
+From source:
+
+```sh
+dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
+```
+
+Restart or reload the page when DSH asks.
+
+## Three entry points
+
+| Entry | Where | What it does |
+|---|---|---|
+| Session view | "Linkage check" view in the session header | Status, pending files, evidence per item, history; manual scan; recheck |
+| Tool `linkage_check` | Called by the model | status, run, record, finish, waive, history |
+| Command `/linkage` | Input box | status, panel, check, waive, recheck, recheck-all, history |
+
+## Mechanical scan
+
+`linkage_check { action: "run" }` returns evidence you can paste straight into a reply:
+
+- Existence, size, mtime, first 16 hex chars of sha256 for changed files
+- Keyword hit counts and samples in the working directory
+- Double-link and relative-link integrity of changed Markdown
+- Knowledge-base index timestamps, or build-artifact and lockfile timestamps
+- `git status --porcelain` and `git diff --stat` (non-git dirs state the limitation)
+- Available test or verification scripts in `package.json`
+
+The scan covers only what can be mechanized. Inverse logic and semantic same-spot checks still require the model's own judgment and written evidence.
+
+## Configuration
+
+Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Disable the whole guard |
+| `items` | all six | Enabled check ids; empty or unknown falls back to all |
+| `maxNudges` | `2` | Reminders per turn, 0 registers without nudging |
+| `writeTools` | `write`, `edit`, `apply_patch`, `notebook_edit` | Tools treated as writes |
+| `commandTools` | `pwsh`, `bash`, `shell`, `terminal` | Command tools inspected for write traces |
+| `ignorePaths` | `.tmp`, `tmp`, `node_modules`, `.git`, `dist`, `build`, `out`, `.cache` | Writes under these paths are not registered |
+| `scanLimit` | `4000` | Max files scanned for keywords |
+| `scanMaxBytes` | `524288` | Skip files larger than this |
+| `keywordLimit` | `16` | Max keywords per scan |
+| `historyLimit` | `20` | History entries kept per session |
+
+## Limitations
+
+- Command tools are heuristic: `python script.py` that writes files indirectly is not detected. With git the host change snapshot fills the gap; without git the model must pass `files` explicitly.
+- Writes under `ignorePaths` are not registered, so temporary scripts and dependencies do not drown real changes. Set `ignorePaths` to an empty array to include them.
+- Pending state lives in host memory and clears on restart; history is persisted for display only.
+- The plugin does not alter tool results or other plugins' output.
+- It checks whether a check happened with evidence, not whether the code is correct.
+
+## Development
+
+```sh
+node --check index.js
+node --check client.js
+```
+
+The plugin has a host half (`index.js`) and a client half (`client.js`); styles are injected once with the `lg2-` prefix and follow DSH theme variables.
+
+## License
+
+MIT

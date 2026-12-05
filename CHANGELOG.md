@@ -4,6 +4,18 @@ English summaries first, Chinese details follow under「中文变更记录」.
 
 ## English
 
+### 0.4.3 (2026-12-05)
+
+- A rechecked missed entry now shows「已补」as its verdict text (green) instead of keeping「未结算」plus a badge.
+
+### 0.4.2 (2026-12-05)
+
+- The panel's "unsettled" count now means un-rechecked missed entries: rechecking one decrements it, and history entries that were rechecked carry a "rechecked" badge instead of staying in the to-do count.
+
+### 0.4.1 (2026-12-05)
+
+- Fix recheck being swallowed: the pending list created by recheck was recorded as a new missed entry by `turn/start` and cleared before the agent could see it. The pending list is now flagged as belonging to the next turn.
+
 ### 0.4.0 (2026-12-05)
 
 - Add a "Recheck all" button and `/linkage recheck-all`: it puts every un-rechecked missed entry back into the pending list at once and wakes the agent to settle them.
@@ -63,6 +75,18 @@ English summaries first, Chinese details follow under「中文变更记录」.
 - First public release: configurable checklist (`items`), mechanical scan, panel, history, MIT license.
 
 ## 中文变更记录
+
+### 0.4.3（2026-12-05）
+
+- 补过的未结算记录，历史里直接把结论文字显示为「已补」（绿色），不再保留「未结算」加徽章。
+
+### 0.4.2（2026-12-05）
+
+- 面板的「未结算」改为「还没补的未结算记录数」：补一条减一条；补过的历史记录显示「已补」标记，不再混在待处理里。
+
+### 0.4.1（2026-12-05）
+
+- 修复补检查被吞掉：补检查生成的待检查列表在 `turn/start` 时被记成新的未结算并清空，模型还没看到就没了。现在打上标记，把它归到即将开始的回合，不再误记。
 
 ### 0.4.0（2026-12-05）
 

@@ -67,6 +67,7 @@ window.__ModuleLoader__.load({
       expandHint: '点击展开证据',
       recheck: '补检查',
       recheckAll: '全部补检查',
+      rechecked: '已补',
       changes: '改动',
       noPending: '当前没有待检查的改动',
     }
@@ -119,6 +120,7 @@ window.__ModuleLoader__.load({
       expandHint: 'Click to expand evidence',
       recheck: 'Recheck',
       recheckAll: 'Recheck all',
+      rechecked: 'Rechecked',
       changes: 'Changes',
       noPending: 'Nothing pending',
     }
@@ -654,7 +656,12 @@ window.__ModuleLoader__.load({
             }, [
               h('div', { key: 'line', style: { display: 'flex', alignItems: 'center', gap: 10 } }, [
                 h('time', { key: 't' }, shortTime(entry.at)),
-                h('b', { key: 'v' }, verdictText(entry.verdict, t)),
+                h('b', {
+                  key: 'v',
+                  style: entry.verdict === 'missed' && entry.rechecked === true
+                    ? { color: 'var(--dsw-alias-state-success-primary)' }
+                    : null,
+                }, entry.verdict === 'missed' && entry.rechecked === true ? t('rechecked') : verdictText(entry.verdict, t)),
                 h('span', { key: 'f' }, `${entry.files?.length ?? 0} files${entry.nudges ? ` · ${entry.nudges}` : ''}`),
               ]),
               open
