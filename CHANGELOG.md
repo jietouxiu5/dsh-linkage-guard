@@ -1,5 +1,10 @@
 # 变更记录 / Changelog
 
+## 0.5.2（2026-12-05）
+
+- 面板按钮重排：语言切换收进右上角小胶囊，扫描与刷新横排并改成胶囊按钮，不再三个竖着堆。
+- The hero buttons are reworked: the language switch moved into a small pill at the top-right, and scan plus refresh sit in one row as pill buttons.
+
 ## 0.5.1（2026-12-05）
 
 - 语言切换补全：检查项名称（同类展示点、反向逻辑等）也跟随面板语言切换；证据文字是模型写的原文，不做翻译。
