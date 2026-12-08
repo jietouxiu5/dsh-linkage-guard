@@ -20,6 +20,8 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFile } from 'node:child_process'
+import { analyzeImpact, renderImpact } from './lib/impact.js'
+import { runAdapters, renderAdapters } from './lib/adapters/index.js'
 
 export const name = 'linkage-guard'
 
@@ -60,6 +62,14 @@ const DEFAULTS = {
   scanMaxBytes: 512 * 1024,
   keywordLimit: 16,
   historyLimit: 20,
+  impact: true,
+  impactSymbolLimit: 12,
+  impactCandidateLimit: 40,
+  adapters: { deps: true, tsc: true, tests: true, openapi: true },
+  tscTimeoutMs: 180000,
+  testsTimeoutMs: 180000,
+  maxRepairRounds: 3,
+  maxRepairNudges: 2,
 }
 
 /** 命令里出现这些痕迹时，认为它可能落盘。宁可多提醒一次，也不要漏掉改动。 */
@@ -68,7 +78,7 @@ const WRITE_COMMAND_RE = /(^|[\s;&|])(Set-Content|Add-Content|Out-File|Copy-Item
 const SKIP_DIRS = new Set([
   '.git', 'node_modules', '.pnpm', 'dist', 'build', 'out', '.next', '.nuxt', '.cache',
   '.tmp', 'tmp', 'cache', 'coverage', '.venv', 'venv', '__pycache__', 'target', 'obj',
-  'bin', '.idea', '.vscode', '.gradle', '.mvn',
+  'bin', '.idea', '.vscode', '.gradle', '.mvn', '.backup', 'backup', 'backups',
 ])
 
 const TEXT_EXT = new Set([
@@ -81,7 +91,7 @@ const TEXT_EXT = new Set([
 const TOOL_DESCRIPTION = `联动检查的机械执行入口。任何会改变状态的改动完成后都要调用它，直到 finish 或 waive 结算。
 
 - status：查看本会话待检查的改动与上次检查结果
-- run：对改动文件与关键词做机械扫描，返回可粘贴进回复的证据
+- run：对改动文件做影响面分析与关键词扫描，返回可粘贴进回复的证据；影响面候选由插件自动提取，不需要先想关键词；依赖图、TypeScript、测试选择与 OpenAPI 四个适配器按项目条件自动启用，缺工具时跳过并说明
 - record：登记检查项的结论与证据；一次登记齐全时自动结算
 - finish：结算本次检查，启用的检查项齐全才通过（record 已自动结算时无需再调用）
 - waive：声明本轮没有持久化改动并说明理由
@@ -112,12 +122,28 @@ function normalizeConfig(raw) {
     scanMaxBytes: positiveInt(pick('scanMaxBytes', DEFAULTS.scanMaxBytes), DEFAULTS.scanMaxBytes, 1024),
     keywordLimit: positiveInt(pick('keywordLimit', DEFAULTS.keywordLimit), DEFAULTS.keywordLimit, 1),
     historyLimit: positiveInt(pick('historyLimit', DEFAULTS.historyLimit), DEFAULTS.historyLimit, 1),
+    impact: pick('impact', DEFAULTS.impact) !== false,
+    impactSymbolLimit: positiveInt(pick('impactSymbolLimit', DEFAULTS.impactSymbolLimit), DEFAULTS.impactSymbolLimit, 1),
+    impactCandidateLimit: positiveInt(pick('impactCandidateLimit', DEFAULTS.impactCandidateLimit), DEFAULTS.impactCandidateLimit, 1),
+    adapters: normalizeAdapters(pick('adapters', DEFAULTS.adapters)),
+    tscTimeoutMs: positiveInt(pick('tscTimeoutMs', DEFAULTS.tscTimeoutMs), DEFAULTS.tscTimeoutMs, 1000),
+    testsTimeoutMs: positiveInt(pick('testsTimeoutMs', DEFAULTS.testsTimeoutMs), DEFAULTS.testsTimeoutMs, 1000),
+    maxRepairRounds: positiveInt(pick('maxRepairRounds', DEFAULTS.maxRepairRounds), DEFAULTS.maxRepairRounds, 1),
+    maxRepairNudges: positiveInt(pick('maxRepairNudges', DEFAULTS.maxRepairNudges), DEFAULTS.maxRepairNudges, 0),
   }
 }
 
 function positiveInt(value, fallback, min) {
   const n = Number(value)
   return Number.isSafeInteger(n) && n >= min ? n : fallback
+}
+
+/** 适配器开关：显式写 false 才关闭，其余情况一律按开启处理。 */
+function normalizeAdapters(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  const out = {}
+  for (const key of ['deps', 'tsc', 'tests', 'openapi']) out[key] = source[key] !== false
+  return out
 }
 
 function nowIso() {
@@ -480,6 +506,20 @@ async function buildScan(ctx, agent, state, opts, input) {
   }
   lines.push('')
 
+  let impact = null
+  if (opts.impact && files.length > 0) {
+    impact = await analyzeImpact({ cwd, files, opts, collectFiles, runFile })
+    lines.push(...renderImpact(impact))
+    lines.push('')
+  }
+
+  let adapters = null
+  if (opts.impact && files.length > 0) {
+    adapters = await runAdapters({ cwd, files, opts, runFile })
+    lines.push(...renderAdapters(adapters))
+    lines.push('')
+  }
+
   if (keywords.length > 0) {
     const scan = await scanKeywords(cwd, keywords, opts)
     lines.push('### ① 同类展示点与同源问题：关键词命中')
@@ -558,7 +598,7 @@ async function buildScan(ctx, agent, state, opts, input) {
     lines.push('以上只是候选。实际跑过哪个、退出码与通过数，要写进 record 的证据里。')
   }
 
-  return { text: clip(lines.join('\n'), 16000), cwd, files, keywords }
+  return { text: clip(lines.join('\n'), 24000), cwd, files, keywords, impact, adapters }
 }
 
 // ---------------------------------------------------------------------------
@@ -580,6 +620,7 @@ function ensureState(agent) {
       checks: 0,
       waived: 0,
       missed: 0,
+      repair: null,
     }
     states.set(agent.id, state)
   }
@@ -675,6 +716,11 @@ function loadHistory() {
 
 function statusText(state, cwd) {
   if (state.pending === null) {
+    const repair = state.repair
+    if (repair !== null) {
+      const labels = repair.failedItems.map((id) => ITEM_LABELS[id] ?? id).join('、')
+      return `联动检查：待修复。第 ${repair.rounds} 轮修复，失败项：${labels}。修复后重新 run → record → finish，通过之前不要给出最终答复。`
+    }
     const last = state.last
     if (last === null) return '联动检查：空闲。本会话还没有登记过改动。'
     const verdict = last.verdict === 'passed' ? '已通过' : last.verdict === 'failed' ? '发现问题' : '已豁免'
@@ -722,8 +768,9 @@ function panelPayload(ctx, agent, state, opts) {
   return {
     sessionId: agent.id,
     cwd,
-    status: state.pending === null ? 'idle' : state.pending.settled ? 'checked' : 'pending',
+    status: state.pending === null ? (state.repair !== null ? 'repairing' : 'idle') : state.pending.settled ? 'checked' : 'pending',
     pending,
+    repair: state.repair,
     last: state.last,
     items: activeItems(opts),
     history: state.history.slice(0, 20),
@@ -738,6 +785,33 @@ function panelPayload(ctx, agent, state, opts) {
 // ---------------------------------------------------------------------------
 // 动作
 // ---------------------------------------------------------------------------
+
+/**
+ * 结算失败后的修复状态。
+ * 每失败一次算一轮；达到上限后不再自动提醒，但状态保留给面板与报告。
+ */
+export function computeRepair(previous, failedItems, maxRounds) {
+  if (failedItems.length === 0) return null
+  const rounds = (previous?.rounds ?? 0) + 1
+  return {
+    failedItems,
+    rounds,
+    nudges: 0,
+    exceeded: rounds > maxRounds,
+    at: nowIso(),
+  }
+}
+
+function buildRepairText(state, opts) {
+  const repair = state.repair
+  const labels = repair.failedItems.map((id) => ITEM_LABELS[id] ?? id).join('、')
+  return [
+    `【联动检查 · 待修复】上次检查有 ${repair.failedItems.length} 项未通过：${labels}。`,
+    '请先修复这些问题，修复后重新调用 linkage_check { action: "run" } 取证据，record 登记并 finish 结算。',
+    '没有重新结算为通过之前，不要给出最终答复。',
+    `这是第 ${repair.nudges} 次修复提醒（本轮最多 ${opts.maxRepairNudges} 次，修复轮次上限 ${opts.maxRepairRounds} 次）。`,
+  ].join('\n')
+}
 
 /**
  * 结算当前待检查项：校验齐全、写历史、清 pending、生成报告。
@@ -758,6 +832,11 @@ function settlePending(ctx, agent, state, opts, notes) {
   const items = ids.map((id) => recorded.get(id))
   const failed = items.filter((item) => item.status === 'fail')
   const verdict = failed.length > 0 ? 'failed' : 'passed'
+  if (verdict === 'failed') {
+    state.repair = computeRepair(state.repair, failed.map((item) => item.id), opts.maxRepairRounds)
+  } else {
+    state.repair = null
+  }
   const files = [...pending.files.values()]
   state.last = {
     at: nowIso(),
@@ -784,6 +863,14 @@ function settlePending(ctx, agent, state, opts, notes) {
     for (const file of files.slice(0, 30)) lines.push(`- ${relPath(cwd, file.path)}（+${file.added} -${file.deleted}）`)
   }
   if (state.last.notes) lines.push('', `补充：${state.last.notes}`)
+  if (verdict === 'failed') {
+    lines.push('')
+    if (state.repair !== null && state.repair.exceeded) {
+      lines.push(`修复轮次已达上限（${opts.maxRepairRounds} 次），剩余失败项记为未修复，不再自动提醒。`)
+    } else {
+      lines.push('下一步：修复以上失败项，修复后重新 run → record → finish；通过之前不要给出最终答复。')
+    }
+  }
   return { ok: true, text: lines.join('\n') }
 }
 
@@ -818,7 +905,7 @@ async function runAction(ctx, agent, args, opts) {
     if (scan.files.length > 0) {
       markPending(state, 'run', state.turn, scan.files.map((file) => ({ path: file })))
     }
-    state.lastRun = { at: nowIso(), cwd: scan.cwd, files: scan.files, keywords: scan.keywords }
+    state.lastRun = { at: nowIso(), cwd: scan.cwd, files: scan.files, keywords: scan.keywords, impact: scan.impact ?? null, adapters: scan.adapters ?? null }
     return { ok: true, text: scan.text }
   }
 
@@ -851,6 +938,19 @@ async function runAction(ctx, agent, args, opts) {
     const ids = activeItemIds(opts)
     const missing = ids.filter((id) => !recorded.has(id))
     const lines = [`已登记 ${recorded.size}/${ids.length} 项。`]
+    const impact = state.lastRun?.impact
+    if (impact && impact.candidates.length > 0) {
+      const same = recorded.get('same-spots')
+      if (same && same.status === 'pass') {
+        const mentioned = impact.candidates.some((candidate) => (
+          same.evidence.includes(candidate.symbol)
+          || same.evidence.includes(path.basename(candidate.file))
+        ))
+        if (!mentioned) {
+          lines.push(`提示：本次 run 提取了 ${impact.candidates.length} 条影响面候选，same-spots 的证据没有提到其中任何一个符号或文件。确认逐条判断过再结算。`)
+        }
+      }
+    }
     if (missing.length > 0) lines.push(`还缺：${missing.map((id) => ITEM_LABELS[id]).join('、')}`)
     if (rejected.length > 0) lines.push(`未接受：\n- ${rejected.join('\n- ')}`)
     if (missing.length === 0 && rejected.length === 0) {
@@ -908,13 +1008,26 @@ async function runAction(ctx, agent, args, opts) {
     const reason = String(args.reason ?? '').trim()
     if (reason.length < 8) return { ok: false, text: 'waive 需要 reason，写清为什么本轮没有持久化改动（至少 8 个字）。' }
     const pending = state.pending
-    if (pending === null) return { ok: true, text: '当前没有待检查的改动，无需豁免。' }
+    if (pending === null) {
+      if (state.repair !== null) {
+        const abandoned = state.repair
+        state.repair = null
+        recordHistory(state, { verdict: 'waived', files: [], reason, abandoned: abandoned.failedItems }, opts.historyLimit)
+        return { ok: true, text: `已放弃本次修复要求（上一轮失败项：${abandoned.failedItems.map((id) => ITEM_LABELS[id] ?? id).join('、')}）。理由：${reason}` }
+      }
+      return { ok: true, text: '当前没有待检查的改动，无需豁免。' }
+    }
     const files = [...pending.files.values()]
     state.last = { at: nowIso(), verdict: 'waived', items: [], files, notes: reason, nudges: pending.nudges }
     state.pending = null
     state.waived += 1
-    recordHistory(state, { verdict: 'waived', files, reason, nudges: pending.nudges }, opts.historyLimit)
-    return { ok: true, text: `已豁免本次联动检查。理由：${reason}` }
+    const abandoned = state.repair
+    state.repair = null
+    recordHistory(state, { verdict: 'waived', files, reason, nudges: pending.nudges, abandoned: abandoned?.failedItems }, opts.historyLimit)
+    const extra = abandoned === null || abandoned === undefined
+      ? ''
+      : `上一轮有 ${abandoned.failedItems.length} 项失败（${abandoned.failedItems.map((id) => ITEM_LABELS[id] ?? id).join('、')}）随本次豁免一并放弃，历史里仍可查。`
+    return { ok: true, text: `已豁免本次联动检查。理由：${reason}${extra}` }
   }
 
   if (action === 'panel-url') {
@@ -1060,7 +1173,18 @@ export function apply(ctx, config) {
         })
         const offStop = agent.ctx.on('agent/turn-stopping', async ({ agent: stoppingAgent, turn }) => {
           if (stoppingAgent.id !== agent.id) return
-          if (state.pending === null || state.pending.settled) return
+          if (state.pending === null || state.pending.settled) {
+            // 没有待检查改动，但上一轮检查失败：把模型拉回来修复，修完必须重新结算。
+            if (state.repair === null || state.repair.exceeded) return
+            if (state.repair.nudges >= opts.maxRepairNudges) return
+            state.repair.nudges += 1
+            try {
+              agent.steer(userMessage(buildRepairText(state, opts)))
+            } catch {
+              // steer 失败时本轮照常结束，状态留给面板与历史。
+            }
+            return
+          }
           if (state.pending.turn !== turn) return
           applyChangeSummary(ctx, agent, state, turn, opts)
           if (state.pending === null) return

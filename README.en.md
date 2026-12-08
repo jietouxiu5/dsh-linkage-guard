@@ -22,7 +22,7 @@ This plugin moves the rule into the host layer: a file write registers the chang
 1. **Register**: tool results that write files (`write`, `edit`, `apply_patch`) or commands with write traces (redirection, `Set-Content`, `git commit`, package installs) register the session's pending items; the host `workspace/changes` event supplies the real changed-file list.
 2. **End-of-turn nudge**: if the checklist is still unsettled when the turn is about to close, `agent/turn-stopping` steers a reminder back into the same turn. No interruption mid-task.
 3. **Bounded**: at most `maxNudges` reminders per turn.
-4. **Settle**: `record` settles automatically once every enabled item is recorded; `finish` remains for step-by-step recording. `waive` requires a written reason.
+4. **Settle**: `record` settles automatically once every enabled item is recorded; `finish` remains for step-by-step recording. A failed item enters a repairing state; turn-stopping steers the model back to fix it, and it must re-run, re-record and pass before the turn can close; the round limit releases it.
 5. **Trail**: passes, waivers and missed turns go to the panel history and `$DSH_HOME/storages/linkage-guard/history.json`.
 
 ## The six checks
@@ -64,6 +64,8 @@ Restart or reload the page when DSH asks.
 
 `linkage_check { action: "run" }` returns evidence you can paste straight into a reply:
 
+- Impact candidates: changed symbols extracted from the files (export names, declarations, config keys), with references found across the workspace grouped as code, config, style and docs
+- Adapter results: dependency graph (built-in import parsing, finds files that import a changed file), TypeScript check (tsc --noEmit when a tsconfig exists), affected tests (vitest / jest related tests), OpenAPI contract (call sites of spec paths); adapters without their tool skip with a stated reason
 - Existence, size, mtime, first 16 hex chars of sha256 for changed files
 - Keyword hit counts and samples in the working directory
 - Double-link and relative-link integrity of changed Markdown
@@ -72,6 +74,12 @@ Restart or reload the page when DSH asks.
 - Available test or verification scripts in `package.json`
 
 The scan covers only what can be mechanized. Inverse logic and semantic same-spot checks still require the model's own judgment and written evidence.
+
+Impact analysis is text and regex based, not a language server: it misses runtime-composed references and dynamic imports, and it produces same-name noise. The candidate list only puts suspicious spots on the table; it cannot replace judgement, and when `same-spots` evidence mentions none of the candidates the tool prints a hint.
+
+Adapters have their own limits: the dependency graph only resolves relative paths, the tsconfig path aliases and package imports are not expanded; tsc only runs the project root tsconfig; test selection only recognizes a locally installed vitest or jest; the OpenAPI adapter reads spec paths and matches strings, it does not classify breaking changes between two spec versions. A missing tool makes the adapter skip with a stated reason instead of failing the whole check.
+
+The repair loop only enforces that failed items are re-settled as passing; it cannot prove the code was fixed. It sees the next registered change and the next evidence, not semantics. When the round limit is reached it releases the turn and marks the failure as unrepaired, so a session never gets stuck.
 
 ## Configuration
 
@@ -88,6 +96,14 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 | `scanLimit` | `4000` | Max files scanned for keywords |
 | `scanMaxBytes` | `524288` | Skip files larger than this |
 | `keywordLimit` | `16` | Max keywords per scan |
+| `impact` | `true` | Run impact analysis inside `run` |
+| `impactSymbolLimit` | `12` | Max changed symbols extracted per run |
+| `impactCandidateLimit` | `40` | Max reference candidates listed per run |
+| `adapters` | all on | Adapter switches: `deps`, `tsc`, `tests`, `openapi`; set `false` to disable |
+| `tscTimeoutMs` | `180000` | Timeout for tsc --noEmit |
+| `testsTimeoutMs` | `180000` | Timeout for the test selection command |
+| `maxRepairRounds` | `3` | Repair rounds after a failed check before releasing the turn |
+| `maxRepairNudges` | `2` | Repair reminders per round |
 | `historyLimit` | `20` | History entries kept per session |
 
 ## Limitations
@@ -103,9 +119,10 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 ```sh
 node --check index.js
 node --check client.js
+npm test
 ```
 
-The plugin has a host half (`index.js`) and a client half (`client.js`); styles are injected once with the `lg2-` prefix and follow DSH theme variables.
+The plugin has a host half (`index.js`) and a client half (`client.js`); styles are injected once with the `lg2-` prefix and follow DSH theme variables. Impact analysis lives in `lib/impact.js`, with tests in `test/impact.test.mjs`.
 
 ## License
 

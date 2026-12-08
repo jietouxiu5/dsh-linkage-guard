@@ -22,7 +22,7 @@
 1. **登记**：工具结果里出现写文件（`write`、`edit`、`apply_patch`）或命令里出现写痕迹（重定向、`Set-Content`、`git commit`、安装依赖等）时，登记本会话的待检查项；同时读取内核 `workspace/changes` 事件里的真实改动清单。
 2. **收尾提醒**：本轮即将结束仍未结算时，`agent/turn-stopping` 用 `agent.steer` 把提醒塞回同一轮。任务中途不提醒，不打断正在做的工作。
 3. **限次**：每轮最多提醒 `maxNudges` 次，避免死循环。
-4. **结算**：`record` 一次登记齐全时自动结算并出报告；`finish` 留给分步登记。`waive` 要求写明为什么本轮没有持久化改动。
+4. **结算**：`record` 一次登记齐全时自动结算并出报告；`finish` 留给分步登记。出现失败项时进入「待修复」状态，回合收尾会把模型拉回来修，修完必须重新 run、record、finish 并通过；超过修复轮次上限才放行。
 5. **留痕**：通过、豁免、未结算都写进面板历史与 `$DSH_HOME/storages/linkage-guard/history.json`。
 
 ## 六项检查
@@ -64,6 +64,8 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 
 `linkage_check { action: "run" }` 给出的证据可以直接粘进回复：
 
+- 影响面候选：从改动文件自动提取变更符号（导出名、声明名、配置键），在整个工作目录里找引用，按代码、配置、样式、文档分类列出
+- 适配器结果：依赖图（内置 import 解析，找直接引用改动文件的文件）、TypeScript 类型检查（有 tsconfig 时跑 tsc --noEmit）、受影响测试（有 vitest / jest 时按改动找测试）、OpenAPI 契约（有 spec 时列出路径的调用点）；缺工具的适配器明确跳过并说明原因
 - 改动文件的存在性、大小、mtime、sha256 前 16 位
 - 关键词在工作目录内的命中文件数与样例
 - 改动 Markdown 的双链与相对链接完整性
@@ -72,6 +74,12 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 - `package.json` 里可用的测试或校验脚本
 
 机械扫描只覆盖可机械化的部分。反向逻辑、语义层面的同类问题仍要模型自己判断并写进证据。
+
+影响面分析是文本与正则级检索，不是语言服务器：会漏报（例如运行时拼接的字符串引用、动态 import），也会有噪声（同名但无关的符号）。候选清单只负责把可疑点摆到桌面上，不能替代逐条判断。
+
+适配器也各有边界：依赖图只解析相对路径，tsconfig 的路径别名与包名引用不展开；tsc 只跑项目根的 tsconfig；测试选择只认本地安装的 vitest / jest；OpenAPI 只读 spec 的 paths 做字符串匹配，不做两版 spec 的破坏性变更分类。缺工具时适配器跳过并在结果里写明原因，不会让整次检查失败。
+
+修复闭环管的是「失败项必须重新结算通过」，不保证模型真的改对了：它只能看到模型再次登记的改动与再次提交的证据，无法判断代码语义。修复轮次达到上限后会放行，并在报告与历史里标记未修复，避免把会话卡死。
 
 ## 配置
 
@@ -88,6 +96,14 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 | `scanLimit` | `4000` | 关键词扫描最多看多少个文件 |
 | `scanMaxBytes` | `524288` | 单个文件超过这个大小不扫 |
 | `keywordLimit` | `16` | 一次最多扫多少个关键词 |
+| `impact` | `true` | 是否在 `run` 里自动做影响面分析 |
+| `impactSymbolLimit` | `12` | 一次最多从改动文件提取多少个变更符号 |
+| `impactCandidateLimit` | `40` | 一次最多列多少条引用候选 |
+| `adapters` | 全部开启 | 适配器开关：`deps`、`tsc`、`tests`、`openapi`，写 `false` 关闭 |
+| `tscTimeoutMs` | `180000` | tsc --noEmit 的超时 |
+| `testsTimeoutMs` | `180000` | 测试选择命令的超时 |
+| `maxRepairRounds` | `3` | 检查失败后最多自动拉回修复几轮，超过后放行并标记未修复 |
+| `maxRepairNudges` | `2` | 每一轮修复最多提醒几次 |
 | `historyLimit` | `20` | 每个会话保留多少条历史 |
 
 ## 限制
@@ -103,9 +119,10 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 ```sh
 node --check index.js
 node --check client.js
+npm test
 ```
 
-插件由 Host 半（`index.js`）与 Client 半（`client.js`）组成，样式以 `lg2-` 前缀注入一次，跟随 DSH 主题变量。
+插件由 Host 半（`index.js`）与 Client 半（`client.js`）组成，样式以 `lg2-` 前缀注入一次，跟随 DSH 主题变量。影响面分析在 `lib/impact.js`，测试在 `test/impact.test.mjs`。
 
 ## License
 

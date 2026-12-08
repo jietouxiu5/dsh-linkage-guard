@@ -1,6 +1,6 @@
 {
   "name": "dsh-linkage-guard",
-  "version": "0.5.2",
+  "version": "0.8.0",
   "description": "Runtime-enforced change impact checklist for DeepSeek Harness: after a file change, the agent must walk a configurable checklist and settle it with evidence before the turn can close.",
   "type": "module",
   "license": "MIT",
@@ -26,6 +26,9 @@
     "node": ">=22",
     "dsh": ">=0.2.2-rc.1 <0.3.0"
   },
+  "scripts": {
+    "test": "node --test test/impact.test.mjs test/adapters.test.mjs test/repair.test.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -35,6 +38,7 @@
   "files": [
     "index.js",
     "client.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

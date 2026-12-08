@@ -1,5 +1,44 @@
 # 变更记录 / Changelog
 
+## 0.8.0（2026-12-08）
+
+- 新增修复闭环：结算发现失败项时进入「待修复」状态，回合收尾用 steer 把模型拉回来修复，修完必须重新 run → record → finish 并通过才算结束，不再「报完问题就不管」。
+- 修复轮次上限 `maxRepairRounds`（默认 3）与每轮提醒上限 `maxRepairNudges`（默认 2）；超过轮次上限自动放行，并在报告里标记失败项未修复。
+- 修复成功后自动清空待修复状态；`waive` 会放弃待修复状态，并在返回文本与历史里记下被放弃的失败项。
+- `status` 与面板新增「待修复」状态，显示失败项与修复轮次。
+- 新增 `test/repair.test.mjs` 三个测试：轮次累计、上限标记、通过清空。
+- Add a repair loop: a failed settlement enters a repairing state, turn-stopping steers the model back to fix it, and the model must re-run run → record → finish until it passes.
+- New `maxRepairRounds` (3) and `maxRepairNudges` (2); exceeding the round limit releases the turn and marks the failure as unrepaired.
+- Passing clears the repairing state; `waive` abandons it and records which failed items were abandoned.
+
+## 0.7.0（2026-12-08）
+
+- 新增适配器框架：`run` 在影响面候选之后按项目条件自动运行四个本地适配器，统一输出「文件、行号、类型、证据」。
+- 依赖图适配器（零外部依赖）：解析源码里的 import / export from / require 相对路径，构建反向依赖，回答「改这个文件会牵动谁」。
+- TypeScript 适配器：有 tsconfig 时跑 `tsc --noEmit`，解析带文件行号与全局两类错误，并标注错误是否落在本轮改动文件里。
+- 测试选择适配器：本地装了 vitest 或 jest 时按改动文件找受影响测试；没有测试框架时明确跳过。
+- OpenAPI 适配器：找到 openapi / swagger spec 时，提取 paths 并列出代码里的调用点；spec 本轮被改动时提示逐个确认。
+- 新增配置 `adapters`（四个开关）、`tscTimeoutMs`、`testsTimeoutMs`；缺工具的适配器跳过并写明原因，不影响整次检查。
+- 新增 `test/adapters.test.mjs` 三个测试：依赖图命中、无测试框架与 OpenAPI 时跳过、无 tsconfig 时跳过。
+- Add an adapter framework: after impact candidates, `run` executes four local adapters when the project allows, all emitting the same file, line, kind and evidence shape.
+- Dependency graph adapter (no external dependency): parses relative imports, builds the reverse graph, and answers which files a change touches.
+- TypeScript adapter: runs `tsc --noEmit` when a tsconfig exists, parses both located and global errors, and marks whether an error hits a changed file.
+- Test selection adapter: finds related tests through a locally installed vitest or jest, skips explicitly when neither exists.
+- OpenAPI adapter: extracts spec paths and lists call sites, warning to recheck when the spec itself changed.
+- New config keys `adapters`, `tscTimeoutMs`, `testsTimeoutMs`; missing tools skip with a reason instead of failing the check.
+
+## 0.6.0（2026-12-08）
+
+- 新增影响面分析：`run` 从改动文件的 diff（没有 git 时从文件声明）自动提取变更符号，再在整个工作目录找引用，按代码、配置、样式、文档分类列出候选，不再需要模型先想关键词。
+- 候选清单只负责把「改 A 可能牵动 B」摆到桌面上；`record` 登记 `same-spots` 时如果证据没有提到任何候选符号或文件，会给出提示（不拒绝）。
+- 扫描范围跳过 `.backup`、`backup`、`backups`，避免备份目录淹没结果。
+- 新增配置 `impact`（默认开）、`impactSymbolLimit`（默认 12）、`impactCandidateLimit`（默认 40）。
+- 新增 `lib/impact.js` 与 `test/impact.test.mjs`；`npm test` 跑影响面分析的两个冒烟测试。
+- Add impact analysis: `run` now extracts changed symbols from the diff (or declarations when git is unavailable), finds references across the workspace, and lists candidates grouped by code, config, style and docs. The model no longer has to supply keywords first.
+- The candidate list only surfaces "changing A may affect B"; when `same-spots` evidence mentions none of the candidates, `record` prints a hint instead of rejecting.
+- Backup directories are skipped, and three new config keys control the feature.
+- Added `lib/impact.js` and `test/impact.test.mjs`; `npm test` runs two smoke tests for impact analysis.
+
 ## 0.5.2（2026-12-05）
 
 - 面板按钮重排：语言切换收进右上角小胶囊，扫描与刷新横排并改成胶囊按钮，不再三个竖着堆。

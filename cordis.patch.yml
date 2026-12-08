@@ -16,3 +16,13 @@
           - bash
           - shell
           - terminal
+        impact: true
+        impactSymbolLimit: 12
+        impactCandidateLimit: 40
+        adapters:
+          deps: true
+          tsc: true
+          tests: true
+          openapi: true
+        maxRepairRounds: 3
+        maxRepairNudges: 2
