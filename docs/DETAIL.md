@@ -58,7 +58,7 @@ items:
 
 留空或写错 id 时回退到全部默认项，避免把检查意外关光。
 
-`index` 项只查新神经网络库：`NeuralNetwork/data/vault` 与 `data/index/brain.db`，存在就对比正文与索引的修改时间；不存在就退回扫工作目录的构建产物目录与锁文件。旧 `Knowledge` 库不再参与。两条路都会给出可用结果，不会输出「跳过」。
+`index` 项只查配置的 `knowledgeRoot`：读它的 `data/vault` 与 `data/index/brain.db`，存在就对比正文与索引的修改时间；不配置或不存在就退回扫工作目录的构建产物目录与锁文件。`archive` 项只在配置 `archiveIndex` 后读取归档索引，未配置时显示未配置并跳过。两条路都会给出可用结果，不会输出「跳过」。
 
 ## 强制机制的边界
 
@@ -70,6 +70,10 @@ items:
 ## 配置
 
 行 id 是 `linkage-guard`，配置写在 `cordis.patch.yml` 的 `config` 里。改了之后重装 bundle 生效，客户端代码还需要刷新页面。
+
+`scanRoots` 把额外目录或文件纳入关键词扫描；`consistencyRules` 提供通用一致性检查（根、扩展名、禁止词、必需词），插件不内置任何项目词汇。两者都在 `run` 的输出里给证据，不新增检查项。
+
+`knowledgeRoot`、`archiveIndex`、`archiveRoot` 默认都为空，发布包不假设任何项目。个人覆盖写在 `DSH_HOME/storages/linkage-guard/local.json`，加载时与包内配置合并；这个文件不进入发布包。相对 `knowledgeRoot` / `archiveRoot` 按 `DSH_HOME` 父目录解析，`scanRoots` 与规则 `roots` 按 cwd 解析。
 
 ## 与提示词的关系
 

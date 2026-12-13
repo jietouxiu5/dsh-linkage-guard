@@ -22,6 +22,7 @@ import crypto from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { analyzeImpact, renderImpact } from './lib/impact.js'
 import { runAdapters, renderAdapters } from './lib/adapters/index.js'
+import { scanConsistency } from './lib/consistency.js'
 
 export const name = 'linkage-guard'
 
@@ -43,9 +44,10 @@ const ITEM_LABELS = Object.fromEntries(ITEMS.map((item) => [item.id, item.label]
 
 /** 本 profile 实际启用的检查项：配置 items 是子集；留空或写错时回退到全部默认项。 */
 function activeItems(opts) {
+  const available = ITEMS.filter((item) => item.id !== 'archive' || Boolean(opts?.archiveIndex))
   const wanted = Array.isArray(opts?.items) ? opts.items : []
-  const picked = ITEMS.filter((item) => wanted.includes(item.id))
-  return picked.length > 0 ? picked : ITEMS
+  const picked = available.filter((item) => wanted.includes(item.id))
+  return picked.length > 0 ? picked : available
 }
 
 function activeItemIds(opts) {
@@ -61,6 +63,8 @@ const DEFAULTS = {
   ignorePaths: ['.tmp', 'tmp', 'node_modules', '.git', 'dist', 'build', 'out', '.cache'],
   scanLimit: 4000,
   scanMaxBytes: 512 * 1024,
+  scanRoots: [],
+  consistencyRules: [],
   keywordLimit: 16,
   historyLimit: 20,
   impact: true,
@@ -72,6 +76,9 @@ const DEFAULTS = {
   maxRepairRounds: 3,
   maxRepairNudges: 2,
   knowledgeRoot: '',
+  archiveIndex: '',
+  archiveRoot: '',
+  localConfigFile: '',
 }
 
 /** 命令里出现这些痕迹时，认为它可能落盘。宁可多提醒一次，也不要漏掉改动。 */
@@ -122,6 +129,8 @@ function normalizeConfig(raw) {
     ignorePaths: list('ignorePaths', DEFAULTS.ignorePaths),
     scanLimit: positiveInt(pick('scanLimit', DEFAULTS.scanLimit), DEFAULTS.scanLimit, 50),
     scanMaxBytes: positiveInt(pick('scanMaxBytes', DEFAULTS.scanMaxBytes), DEFAULTS.scanMaxBytes, 1024),
+    scanRoots: list('scanRoots', DEFAULTS.scanRoots),
+    consistencyRules: normalizeConsistencyRules(pick('consistencyRules', DEFAULTS.consistencyRules)),
     keywordLimit: positiveInt(pick('keywordLimit', DEFAULTS.keywordLimit), DEFAULTS.keywordLimit, 1),
     historyLimit: positiveInt(pick('historyLimit', DEFAULTS.historyLimit), DEFAULTS.historyLimit, 1),
     impact: pick('impact', DEFAULTS.impact) !== false,
@@ -135,7 +144,35 @@ function normalizeConfig(raw) {
     knowledgeRoot: typeof pick('knowledgeRoot', DEFAULTS.knowledgeRoot) === 'string'
       ? pick('knowledgeRoot', DEFAULTS.knowledgeRoot).trim()
       : '',
+    archiveIndex: typeof pick('archiveIndex', DEFAULTS.archiveIndex) === 'string'
+      ? pick('archiveIndex', DEFAULTS.archiveIndex).trim()
+      : '',
+    archiveRoot: typeof pick('archiveRoot', DEFAULTS.archiveRoot) === 'string'
+      ? pick('archiveRoot', DEFAULTS.archiveRoot).trim()
+      : '',
+    localConfigFile: typeof pick('localConfigFile', DEFAULTS.localConfigFile) === 'string'
+      ? pick('localConfigFile', DEFAULTS.localConfigFile).trim()
+      : '',
   }
+}
+
+function normalizeConsistencyRules(raw) {
+  if (!Array.isArray(raw)) return []
+  const strings = (value) => Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string' && item.trim() !== '').map((item) => item.trim())
+    : []
+  return raw
+    .filter((rule) => rule && typeof rule === 'object')
+    .map((rule, index) => ({
+      id: String(rule.id || rule.label || 'rule-' + (index + 1)),
+      label: String(rule.label || rule.id || 'rule-' + (index + 1)),
+      roots: strings(rule.roots),
+      extensions: strings(rule.extensions).map((value) => value.toLowerCase()),
+      exclude: strings(rule.exclude),
+      forbid: strings(rule.forbid),
+      require: strings(rule.require),
+    }))
+    .filter((rule) => rule.forbid.length > 0 || rule.require.length > 0)
 }
 
 function positiveInt(value, fallback, min) {
@@ -164,6 +201,11 @@ function fmtTime(ms) {
 function relPath(root, file) {
   const rel = path.relative(root, file)
   return rel === '' ? '.' : rel.startsWith('..') ? file : rel
+}
+
+function isInside(root, file) {
+  const rel = path.relative(root, file)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
 }
 
 /** 临时目录与依赖目录里的写入不登记：它们是会话产物，不是交付物。 */
@@ -225,6 +267,34 @@ function dshHome() {
   return process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
 }
 
+/** 发布包之外的本地配置，默认在 DSH_HOME/storages/linkage-guard/local.json。 */
+function localConfigPath(explicit) {
+  if (typeof explicit === 'string' && explicit.trim() !== '') {
+    return path.isAbsolute(explicit) ? explicit : path.join(dshHome(), explicit)
+  }
+  return path.join(dshHome(), 'storages', 'linkage-guard', 'local.json')
+}
+
+function readLocalConfig(explicit) {
+  const file = localConfigPath(explicit)
+  if (!fs.existsSync(file)) return {}
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch (error) {
+    console.warn('[linkage-guard] 本地配置读取失败: ' + file + '（' + (error.message || error) + '）')
+    return {}
+  }
+}
+
+function mergeConfig(base, local) {
+  const merged = { ...(base && typeof base === 'object' ? base : {}), ...(local && typeof local === 'object' ? local : {}) }
+  if (base?.adapters || local?.adapters) {
+    merged.adapters = { ...(base?.adapters || {}), ...(local?.adapters || {}) }
+  }
+  return merged
+}
+
 /** 面板调试用：带启动令牌的页面地址；缺服务时返回 undefined。 */
 function appUrl(ctx) {
   try {
@@ -247,6 +317,14 @@ function historyFile() {
 
 async function collectFiles(root, opts) {
   const files = []
+  let rootStat
+  try {
+    rootStat = await fsp.stat(root)
+  } catch {
+    return files
+  }
+  if (rootStat.isFile()) return [root]
+  if (!rootStat.isDirectory()) return files
   const queue = [root]
   while (queue.length > 0 && files.length < opts.scanLimit) {
     const dir = queue.shift()
@@ -271,9 +349,17 @@ async function collectFiles(root, opts) {
   return files
 }
 
-async function scanKeywords(root, keywords, opts) {
+async function scanKeywords(cwd, roots, keywords, opts) {
   const stats = new Map(keywords.map((kw) => [kw, { files: 0, hits: 0, samples: [] }]))
-  const files = await collectFiles(root, opts)
+  const files = []
+  const seen = new Set()
+  for (const root of roots) {
+    for (const file of await collectFiles(root, opts)) {
+      if (seen.has(file)) continue
+      seen.add(file)
+      files.push(file)
+    }
+  }
   let scanned = 0
   for (const file of files) {
     let text
@@ -285,7 +371,7 @@ async function scanKeywords(root, keywords, opts) {
       continue
     }
     scanned += 1
-    const rel = relPath(root, file)
+    const rel = relPath(cwd, file)
     for (const keyword of keywords) {
       if (!text.includes(keyword)) continue
       const entry = stats.get(keyword)
@@ -370,15 +456,10 @@ async function markdownLinkCheck(root, files) {
 const BUILD_DIRS = ['dist', 'build', 'out', '.next', '.nuxt', '.cache', 'coverage', 'target', 'node_modules/.cache']
 const LOCK_FILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'Cargo.lock', 'poetry.lock', 'uv.lock']
 
-/** 知识库布局：只认新神经网络库。 */
-const KNOWLEDGE_LAYOUTS = [
-  { root: 'NeuralNetwork', vault: ['data', 'vault'], db: ['data', 'index', 'brain.db'] },
-]
-
 /**
  * 索引与缓存检查。
- * 先看新库 NeuralNetwork/data/vault 与 data/index/brain.db；没有就退回通用扫法：
- * 工作目录里的构建产物目录与锁文件。
+ * 配置 knowledgeRoot 时检查它的 data/vault 与 data/index/brain.db；
+ * 未配置或找不到时退回通用扫法：工作目录里的构建产物目录与锁文件。
  */
 export async function indexCheck(cwd, opts = {}) {
   const base = path.dirname(dshHome())
@@ -386,7 +467,7 @@ export async function indexCheck(cwd, opts = {}) {
     ? [
         { root: opts.knowledgeRoot, vault: ['data', 'vault'], db: ['data', 'index', 'brain.db'] },
       ]
-    : KNOWLEDGE_LAYOUTS
+    : []
   let picked = null
   for (const layout of layouts) {
     const vault = path.join(base, layout.root, ...layout.vault)
@@ -461,13 +542,21 @@ export async function indexCheck(cwd, opts = {}) {
   return { kind: 'generic', artifacts, locks }
 }
 
-/** 插件会话归档：读 index.jsonl，显示最新条目，并核对文件大小、哈希与 meta。 */
-async function archiveCheck() {
-  const base = path.dirname(dshHome())
-  const index = path.join(base, 'NeuralNetwork', 'sessions', 'index.jsonl')
-  if (!fs.existsSync(index)) {
-    return { ok: false, count: 0, duplicates: 0, invalid: 0, latest: null, error: '归档索引不存在: ' + index }
+/** 归档检查：由 archiveIndex / archiveRoot 显式配置；不配置就跳过。 */
+async function archiveCheck(opts = {}) {
+  if (!opts.archiveIndex) {
+    return { configured: false, ok: false, count: 0, duplicates: 0, invalid: 0, latest: null, error: null }
   }
+  const base = path.dirname(dshHome())
+  const index = path.isAbsolute(opts.archiveIndex)
+    ? opts.archiveIndex
+    : path.join(base, opts.archiveIndex)
+  if (!fs.existsSync(index)) {
+    return { configured: true, indexPath: index, ok: false, count: 0, duplicates: 0, invalid: 0, latest: null, error: '归档索引不存在: ' + index }
+  }
+  const archiveRoot = opts.archiveRoot
+    ? (path.isAbsolute(opts.archiveRoot) ? opts.archiveRoot : path.join(base, opts.archiveRoot))
+    : path.dirname(path.dirname(index))
   const rows = []
   let invalid = 0
   const seen = new Set()
@@ -490,7 +579,7 @@ async function archiveCheck() {
   let hashOk = false
   let metaOk = false
   if (latest && latest.path) {
-    const full = path.join(base, 'NeuralNetwork', latest.path)
+    const full = path.isAbsolute(latest.path) ? latest.path : path.join(archiveRoot, latest.path)
     if (fs.existsSync(full)) {
       const stat = await fsp.stat(full)
       fileOk = !latest.bytes || stat.size === latest.bytes
@@ -499,6 +588,8 @@ async function archiveCheck() {
     }
   }
   return {
+    configured: true,
+    indexPath: index,
     ok: rows.length > 0 && invalid === 0 && fileOk && hashOk && metaOk,
     count: rows.length,
     duplicates: invalid,
@@ -593,7 +684,14 @@ async function buildScan(ctx, agent, state, opts, input) {
   }
 
   if (keywords.length > 0) {
-    const scan = await scanKeywords(cwd, keywords, opts)
+    const roots = [cwd]
+    for (const root of opts.scanRoots || []) roots.push(path.resolve(cwd, root))
+    for (const file of files) {
+      const absolute = path.resolve(cwd, file)
+      if (!isInside(cwd, absolute)) roots.push(absolute)
+    }
+    const uniqueRoots = [...new Set(roots)]
+    const scan = await scanKeywords(cwd, uniqueRoots, keywords, opts)
     lines.push('### ① 同类展示点与同源问题：关键词命中')
     lines.push(`扫描 ${scan.scanned} 个文本文件（候选 ${scan.listed}${scan.truncated ? '，已达上限' : ''}）`)
     for (const keyword of keywords) {
@@ -605,6 +703,27 @@ async function buildScan(ctx, agent, state, opts, input) {
   } else {
     lines.push('### ① 同类展示点与同源问题')
     lines.push('没有传 keywords，跳过关键词扫描。请补充本轮改动涉及的关键词（旧字段名、旧路径、旧函数名、被改动的文案）。')
+    lines.push('')
+  }
+
+  if (opts.consistencyRules.length > 0) {
+    const consistency = await scanConsistency(cwd, opts.consistencyRules, opts)
+    lines.push('### 一致性规则（自定义）')
+    for (const rule of consistency) {
+      lines.push(`- ${rule.label}：${rule.ok ? '通过' : '未通过'}（检查 ${rule.checked} 个文件）`)
+      if (!rule.ok) {
+        for (const violation of rule.violations) {
+          if (violation.kind === 'forbid') {
+            lines.push(`  禁止词「${violation.token}」：${violation.file}（${violation.count} 处）`)
+          } else {
+            lines.push(`  缺少必需词「${violation.token}」`)
+          }
+        }
+        if (rule.totalViolations > rule.violations.length) {
+          lines.push(`  另有 ${rule.totalViolations - rule.violations.length} 条未列出`)
+        }
+      }
+    }
     lines.push('')
   }
 
@@ -644,9 +763,11 @@ async function buildScan(ctx, agent, state, opts, input) {
   }
   lines.push('')
 
-  const archive = await archiveCheck()
+  const archive = await archiveCheck(opts)
   lines.push('### ⑤ 归档')
-  if (archive.error) {
+  if (!archive.configured) {
+    lines.push('未配置归档检查；设置 archiveIndex 与 archiveRoot 后启用。')
+  } else if (archive.error) {
     lines.push(archive.error)
   } else if (archive.count === 0) {
     lines.push('归档索引为空，没有可显示的会话。')
@@ -858,7 +979,7 @@ async function panelPayload(ctx, agent, state, opts) {
   return {
     sessionId: agent.id,
     cwd,
-    archive: await archiveCheck(),
+    archive: await archiveCheck(opts),
     status: state.pending === null ? (state.repair !== null ? 'repairing' : 'idle') : state.pending.settled ? 'checked' : 'pending',
     pending,
     repair: state.repair,
@@ -1206,7 +1327,8 @@ function buildSteerText(state) {
 }
 
 export function apply(ctx, config) {
-  const opts = normalizeConfig(config)
+  const local = readLocalConfig(config?.localConfigFile)
+  const opts = normalizeConfig(mergeConfig(config, local))
   if (!opts.enabled) return
 
   const loaded = loadHistory()

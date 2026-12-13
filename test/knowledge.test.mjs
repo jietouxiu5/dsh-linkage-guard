@@ -8,24 +8,24 @@ import { indexCheck } from '../index.js'
 async function makeFixture() {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'lg-knowledge-'))
   const home = path.join(root, 'home')
-  const neuralVault = path.join(root, 'NeuralNetwork', 'data', 'vault', '记忆', 'DSH')
-  const neuralDb = path.join(root, 'NeuralNetwork', 'data', 'index')
+  const storeVault = path.join(root, 'Store', 'data', 'vault', '记忆', 'DSH')
+  const storeDb = path.join(root, 'Store', 'data', 'index')
   await fsp.mkdir(home, { recursive: true })
-  await fsp.mkdir(neuralVault, { recursive: true })
-  await fsp.mkdir(neuralDb, { recursive: true })
-  await fsp.writeFile(path.join(neuralVault, '新库笔记.md'), '# 新库\n')
-  await fsp.writeFile(path.join(neuralDb, 'brain.db'), 'db')
+  await fsp.mkdir(storeVault, { recursive: true })
+  await fsp.mkdir(storeDb, { recursive: true })
+  await fsp.writeFile(path.join(storeVault, '新库笔记.md'), '# 新库\n')
+  await fsp.writeFile(path.join(storeDb, 'brain.db'), 'db')
   return { root, home }
 }
 
-test('新神经网络库', async () => {
+test('显式配置的知识库', async () => {
   const { root, home } = await makeFixture()
   const previous = process.env.DSH_HOME
   process.env.DSH_HOME = home
   try {
-    const result = await indexCheck(path.join(root, 'cwd'), {})
+    const result = await indexCheck(path.join(root, 'cwd'), { knowledgeRoot: 'Store' })
     assert.equal(result.kind, 'knowledge')
-    assert.equal(result.root, 'NeuralNetwork')
+    assert.equal(result.root, 'Store')
     assert.match(result.newestFile, /新库笔记\.md$/)
     assert.equal(result.vaultFiles, 1)
   } finally {

@@ -1,5 +1,14 @@
 # 变更记录 / Changelog
 
+## 0.11.0（2026-12-14）
+
+- 新增通用 `scanRoots`：关键词扫描可覆盖工作区外的目录和文件；显式传入的外部文件也会自动纳入。
+- 新增通用 `consistencyRules`：按 roots、extensions、forbid、require 做一致性检查，`run` 输出独立结果；插件不内置任何项目或阶段词汇。
+- `knowledgeRoot`、`archiveIndex`、`archiveRoot` 默认关闭，发布包不再假设 `NeuralNetwork`；本机覆盖写到 `DSH_HOME/storages/linkage-guard/local.json`。
+- Add generic `scanRoots` for cross-root keyword scans, and `consistencyRules` for configurable forbidden/required token checks.
+- `knowledgeRoot`, `archiveIndex`, and `archiveRoot` are disabled by default; local overrides live in `DSH_HOME/storages/linkage-guard/local.json`, outside the published package.
+- Add unit coverage for consistency scanning and opt-in knowledge-store detection.
+
 ## 0.9.5（2026-12-09）
 
 - 新增第七项检查「归档」：读 `NeuralNetwork/sessions/index.jsonl`，核对最新条目的副本文件、大小、哈希与 meta；面板同步显示归档卡片，可被 `items` 裁剪。

@@ -26,4 +26,9 @@
           openapi: true
         maxRepairRounds: 3
         maxRepairNudges: 2
+        scanRoots: []
+        consistencyRules: []
         knowledgeRoot: ''
+        archiveIndex: ''
+        archiveRoot: ''
+        localConfigFile: ''
