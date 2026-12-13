@@ -4,6 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/dsh-linkage-guard)](https://www.npmjs.com/package/dsh-linkage-guard)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-linkage-guard)](https://www.npmjs.com/package/dsh-linkage-guard)
+[![GitHub issues](https://img.shields.io/github/issues/jietouxiu5/dsh-linkage-guard)](https://github.com/jietouxiu5/dsh-linkage-guard/issues)
 [![license](https://img.shields.io/npm/l/dsh-linkage-guard)](https://github.com/jietouxiu5/dsh-linkage-guard/blob/main/LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4f6ef7)](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -149,6 +150,16 @@ consistencyRules:
 - 待检查状态只存在 Host 内存，应用重启后清空；历史会持久化，但只用于展示。
 - 不改变工具结果，也不改写其它插件的输出。
 - 只管「有没有检查、有没有证据」，不判断代码对错。
+
+## 反馈与建议
+
+遇到 bug、兼容性问题，或者想建议新功能，请到 [GitHub Issues](https://github.com/jietouxiu5/dsh-linkage-guard/issues) 留言。为了更快定位，尽量附上：
+
+- 插件版本，例如 `npm view dsh-linkage-guard version` 的结果
+- DSH 版本与操作系统
+- 复现步骤、期望结果、实际结果
+- 相关报错、`linkage_check run` 输出或截图
+- 如果方便，贴出 `config` 里与问题相关的配置，但不要贴 token、密钥或私人路径
 
 ## 开发
 

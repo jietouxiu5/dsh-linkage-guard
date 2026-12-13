@@ -4,6 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/dsh-linkage-guard)](https://www.npmjs.com/package/dsh-linkage-guard)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-linkage-guard)](https://www.npmjs.com/package/dsh-linkage-guard)
+[![GitHub issues](https://img.shields.io/github/issues/jietouxiu5/dsh-linkage-guard)](https://github.com/jietouxiu5/dsh-linkage-guard/issues)
 [![license](https://img.shields.io/npm/l/dsh-linkage-guard)](https://github.com/jietouxiu5/dsh-linkage-guard/blob/main/LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4f6ef7)](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -149,6 +150,16 @@ consistencyRules:
 - Pending state lives in host memory and clears on restart; history is persisted for display only.
 - The plugin does not alter tool results or other plugins' output.
 - It checks whether a check happened with evidence, not whether the code is correct.
+
+## Feedback and suggestions
+
+Found a bug, a compatibility problem, or have a feature idea? Open an issue at [GitHub Issues](https://github.com/jietouxiu5/dsh-linkage-guard/issues). Please include:
+
+- Plugin version, for example the output of `npm view dsh-linkage-guard version`
+- DSH version and operating system
+- Steps to reproduce, expected result, and actual result
+- Relevant errors, `linkage_check run` output, or screenshots
+- The relevant `config` values if useful, but never tokens, secrets, or private paths
 
 ## Development
 
