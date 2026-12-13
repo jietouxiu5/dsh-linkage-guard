@@ -15,10 +15,10 @@
 
 ## 功能
 
-- **检查项可配置**：`same-spots`、`reverse`、`persistence`、`index`、`archive`、`docs`、`regression` 七项，可按项目用 `items` 裁剪。
+- **检查项可配置**：`same-spots`、`reverse`、`persistence`、`index`、`docs`、`regression` 六项，可按项目用 `items` 裁剪。
 - **跨根扫描**：`scanRoots` 把工作区外的目录或文件纳入关键词扫描，改到外部文件时也会自动加入。
 - **一致性规则**：`consistencyRules` 支持 `roots`、`extensions`、`forbid`、`require`，规则命中直接出现在 `run` 的输出里。
-- **可选知识库与归档检查**：配置 `knowledgeRoot`、`archiveIndex`、`archiveRoot` 后启用；未配置时走通用回退或明确显示未配置。
+- **可选知识库检查**：配置 `knowledgeRoot` 后启用；未配置时走通用回退或明确显示未配置。
 - **证据留痕与修复闭环**：`run` 给出机械扫描证据，`record` 登记结论，失败项会被回合收尾拉回修复，直到重新结算通过或达到修复上限。
 
 ## 为什么需要它
@@ -37,7 +37,7 @@
 
 ## 检查项
 
-通用六项默认启用，`archive` 在配置 `archiveIndex` 后启用；可以用 `items` 裁剪。
+六项默认启用，可用 `items` 裁剪。
 
 | id | 检查项 | 查什么 |
 |---|---|---|
@@ -45,7 +45,6 @@
 | `reverse` | 反向逻辑 | `git status` 与 `git diff --stat`；非 git 目录明确写「无法机械验证」 |
 | `persistence` | 持久化 | 改动文件的存在性、大小、mtime、sha256 |
 | `index` | 索引与缓存 | 配置 `knowledgeRoot` 时对比知识库正文与索引时间；未配置或找不到就扫构建产物与锁文件 |
-| `archive` | 归档 | 配置 `archiveIndex` 后读取归档索引，显示最新会话 id、标题、归档时间、副本大小、sha256 与 meta 是否完整 |
 | `docs` | 文档与配置 | 改动 Markdown 的双链与相对链接完整性 |
 | `regression` | 回归 | `package.json` 里可用的测试或校验脚本 |
 
@@ -67,7 +66,7 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 
 | 入口 | 位置 | 用途 |
 |---|---|---|
-| 会话视图 | 会话头部 View 标签「联动检查」 | 看状态、待检查文件、各检查项证据、历史；归档卡片随打开或刷新只读更新；手动扫描；补检查 |
+| 会话视图 | 会话头部 View 标签「联动检查」 | 看状态、待检查文件、各检查项证据、历史；手动扫描；补检查 |
 | 工具 `linkage_check` | 模型调用 | status、run、record、finish、waive、history |
 | 命令 `/linkage` | 输入框 | status、panel、check、waive、recheck、recheck-all、history |
 
@@ -99,7 +98,7 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | `true` | 关掉后整个守卫不激活 |
-| `items` | 全部七项 | 启用的检查项 id 数组；`archive` 未配置时自动隐藏；留空或写错时回退到可用项 |
+| `items` | 全部六项 | 启用的检查项 id 数组；留空或写错时回退到可用项 |
 | `maxNudges` | `2` | 每轮最多提醒几次，0 表示只登记不提醒 |
 | `writeTools` | `write`、`edit`、`apply_patch`、`notebook_edit` | 视为写操作的工具有哪些 |
 | `commandTools` | `pwsh`、`bash`、`shell`、`terminal` | 用命令文本判断是否可能落盘 |
@@ -118,8 +117,6 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 | `maxRepairRounds` | `3` | 检查失败后最多自动拉回修复几轮，超过后放行并标记未修复 |
 | `maxRepairNudges` | `2` | 每一轮修复最多提醒几次 |
 | `knowledgeRoot` | 空（禁用） | 知识库目录名；配置后才检查它的 `data/vault` 与 `data/index/brain.db` |
-| `archiveIndex` | 空（禁用） | 归档索引文件；相对路径按 `DSH_HOME` 的父目录解析，也可写绝对路径 |
-| `archiveRoot` | 空（自动） | 归档副本根目录；不填时取索引文件上两级 |
 | `historyLimit` | `20` | 每个会话保留多少条历史 |
 
 `scanRoots` 和 `consistencyRules` 是通用能力，插件不认识任何业务词。示例：
@@ -143,7 +140,7 @@ consistencyRules:
 
 ### 可选检查
 
-`index` 和 `archive` 默认不启用。需要知识库检查时，在配置里填 `knowledgeRoot`；需要归档检查时，填 `archiveIndex` 和 `archiveRoot`。路径解析规则已写在上面的配置表里。
+`index` 默认不启用；需要知识库检查时，在配置里填 `knowledgeRoot`。路径解析规则已写在上面的配置表里。
 
 ## 限制
 

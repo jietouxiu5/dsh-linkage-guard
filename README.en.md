@@ -15,10 +15,10 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin. Af
 
 ## Features
 
-- **Configurable checks**: `same-spots`, `reverse`, `persistence`, `index`, `archive`, `docs`, and `regression`; trim them with `items`.
+- **Configurable checks**: `same-spots`, `reverse`, `persistence`, `index`, `docs`, and `regression`; trim them with `items`.
 - **Cross-root scans**: `scanRoots` brings directories or files outside the workspace into keyword scans; explicitly passed external files are included automatically.
 - **Consistency rules**: `consistencyRules` supports `roots`, `extensions`, `forbid`, and `require`; results appear in `run`.
-- **Optional knowledge and archive checks**: enable them with `knowledgeRoot`, `archiveIndex`, and `archiveRoot`; otherwise the generic fallback or an explicit "not configured" result is shown.
+- **Optional knowledge check**: enable it with `knowledgeRoot`; otherwise the generic fallback or an explicit "not configured" result is shown.
 - **Evidence and repair loop**: `run` produces mechanical evidence, `record` settles each item, and failed items are steered back until they pass or the repair limit is reached.
 
 ## Why it exists
@@ -37,7 +37,7 @@ This plugin moves the rule into the host layer: a file write registers the chang
 
 ## The checks
 
-The six generic checks are on by default; `archive` activates when `archiveIndex` is configured. Trim them with the `items` config key.
+The six checks are on by default; trim them with the `items` config key.
 
 | id | Check | What it looks at |
 |---|---|---|
@@ -45,7 +45,6 @@ The six generic checks are on by default; `archive` activates when `archiveIndex
 | `reverse` | Inverse logic | `git status` and `git diff --stat`; non-git dirs state "cannot be verified mechanically" |
 | `persistence` | Persistence | Existence, size, mtime, sha256 of changed files |
 | `index` | Index and cache | With `knowledgeRoot`, compares vault and index timestamps; without it, scans build artifacts and lockfiles |
-| `archive` | Archive | With `archiveIndex`, reads the archive index and shows the latest session id, title, archive time, copy size, sha256, and meta status |
 | `docs` | Docs and config | Double links and relative links in changed Markdown |
 | `regression` | Regression | Available test or verification scripts in `package.json` |
 
@@ -99,7 +98,7 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Disable the whole guard |
-| `items` | all seven | Enabled check ids; `archive` is hidden until configured; empty or unknown falls back to available items |
+| `items` | all six | Enabled check ids; empty or unknown falls back to available items |
 | `maxNudges` | `2` | Reminders per turn, 0 registers without nudging |
 | `writeTools` | `write`, `edit`, `apply_patch`, `notebook_edit` | Tools treated as writes |
 | `commandTools` | `pwsh`, `bash`, `shell`, `terminal` | Command tools inspected for write traces |
@@ -118,8 +117,6 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 | `maxRepairRounds` | `3` | Repair rounds after a failed check before releasing the turn |
 | `maxRepairNudges` | `2` | Repair reminders per round |
 | `knowledgeRoot` | empty (disabled) | Knowledge-store directory name; enables checking its `data/vault` and `data/index/brain.db` |
-| `archiveIndex` | empty (disabled) | Archive index file; relative paths resolve from the parent of `DSH_HOME`, absolute paths are allowed |
-| `archiveRoot` | empty (auto) | Root for archived copies; defaults to two levels above the index |
 | `historyLimit` | `20` | History entries kept per session |
 
 `scanRoots` and `consistencyRules` are generic: the plugin does not know any project vocabulary. Example:
@@ -143,7 +140,7 @@ consistencyRules:
 
 ### Optional checks
 
-`index` and `archive` are off by default. Set `knowledgeRoot` for the knowledge-store check; set `archiveIndex` and `archiveRoot` for the archive check. Path resolution is documented in the configuration table above.
+`index` is off by default. Set `knowledgeRoot` for the knowledge-store check. Path resolution is documented in the configuration table above.
 
 ## Limitations
 

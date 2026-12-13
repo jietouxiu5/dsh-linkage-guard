@@ -763,25 +763,25 @@ async function buildScan(ctx, agent, state, opts, input) {
   }
   lines.push('')
 
-  const archive = await archiveCheck(opts)
-  lines.push('### ⑤ 归档')
-  if (!archive.configured) {
-    lines.push('未配置归档检查；设置 archiveIndex 与 archiveRoot 后启用。')
-  } else if (archive.error) {
-    lines.push(archive.error)
-  } else if (archive.count === 0) {
-    lines.push('归档索引为空，没有可显示的会话。')
-  } else {
-    const latest = archive.latest
-    lines.push(`归档会话 ${archive.count} 条${archive.duplicates ? `，索引异常 ${archive.duplicates} 条` : ''}。`)
-    if (latest) {
-      const at = Number.isNaN(Date.parse(latest.archivedAt)) ? latest.archivedAt : fmtTime(Date.parse(latest.archivedAt))
-      lines.push(`最新：${latest.title || '无标题'}｜会话 ${latest.id || '无 id'}｜${at}｜${latest.bytes || '?'}B`)
-      lines.push(`副本：${latest.path || '无 path'}｜文件${archive.fileOk ? '在' : '缺失/大小不符'}｜哈希${archive.hashOk ? '匹配' : '不符/未校验'}｜meta${archive.metaOk ? '在' : '缺失'}`)
+  if (opts.archiveIndex) {
+    const archive = await archiveCheck(opts)
+    lines.push('### ⑤ 归档')
+    if (archive.error) {
+      lines.push(archive.error)
+    } else if (archive.count === 0) {
+      lines.push('归档索引为空，没有可显示的会话。')
+    } else {
+      const latest = archive.latest
+      lines.push(`归档会话 ${archive.count} 条${archive.duplicates ? `，索引异常 ${archive.duplicates} 条` : ''}。`)
+      if (latest) {
+        const at = Number.isNaN(Date.parse(latest.archivedAt)) ? latest.archivedAt : fmtTime(Date.parse(latest.archivedAt))
+        lines.push(`最新：${latest.title || '无标题'}｜会话 ${latest.id || '无 id'}｜${at}｜${latest.bytes || '?'}B`)
+        lines.push(`副本：${latest.path || '无 path'}｜文件${archive.fileOk ? '在' : '缺失/大小不符'}｜哈希${archive.hashOk ? '匹配' : '不符/未校验'}｜meta${archive.metaOk ? '在' : '缺失'}`)
+      }
+      if (!archive.ok) lines.push('结论：最新归档副本不完整，需要重新检查复制与索引。')
     }
-    if (!archive.ok) lines.push('结论：最新归档副本不完整，需要重新检查复制与索引。')
+    lines.push('')
   }
-  lines.push('')
 
   const gitStatus = await runFile('git', ['-C', cwd, 'status', '--porcelain'], cwd, 15000)
   const gitDiff = await runFile('git', ['-C', cwd, 'diff', '--stat'], cwd, 15000)
@@ -1508,7 +1508,7 @@ export function apply(ctx, config) {
         },
         items: {
           type: 'array',
-          description: 'record 的检查项登记。id 用注册的检查项（same-spots、reverse、persistence、index、archive、docs、regression）；finish 只校验配置 items 里启用的项。',
+          description: 'record 的检查项登记。id 用注册的检查项（same-spots、reverse、persistence、index、docs、regression）；finish 只校验配置 items 里启用的项。',
           items: {
             type: 'object',
             additionalProperties: false,

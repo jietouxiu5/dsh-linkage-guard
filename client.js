@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     const zh = {
       panel: '联动检查',
       title: '联动检查',
-      intro: '改动之后强制走完检查项：同类展示点、反向逻辑、持久化、索引缓存、归档、文档配置、回归。没结算时运行时会提醒。',
+      intro: '改动之后强制走完检查项：同类展示点、反向逻辑、持久化、索引缓存、文档配置、回归。没结算时运行时会提醒。',
       status: '状态',
       statusPending: '待检查',
       statusPassed: '已通过',
@@ -93,7 +93,7 @@ window.__ModuleLoader__.load({
     const en = {
       panel: 'Linkage check',
       title: 'Linkage check',
-      intro: 'Checklist after every change: same spots, inverse logic, persistence, index cache, archive, docs config, regression. The runtime nudges you while one is unsettled.',
+      intro: 'Checklist after every change: same spots, inverse logic, persistence, index cache, docs config, regression. The runtime nudges you while one is unsettled.',
       status: 'Status',
       statusPending: 'Pending',
       statusPassed: 'Passed',
@@ -772,7 +772,7 @@ window.__ModuleLoader__.load({
       const archive = payload?.archive ?? null
       const archiveOkColor = 'var(--dsw-alias-state-success-primary)'
       const archiveBadColor = 'var(--dsw-alias-state-danger-primary)'
-      const archiveBlock = payload === null ? null : h('section', { key: 'archive', className: 'lg2-block' }, [
+      const archiveBlock = payload === null || !archive?.configured ? null : h('section', { key: 'archive', className: 'lg2-block' }, [
         h('div', { key: 'head', className: 'lg2-block-head' }, [
           h('strong', { key: 'name' }, t('archiveTitle')),
           h('span', { key: 'count' }, `${archive?.count ?? 0} ${t('archiveCount')}`),

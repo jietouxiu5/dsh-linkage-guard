@@ -29,6 +29,3 @@
         scanRoots: []
         consistencyRules: []
         knowledgeRoot: ''
-        archiveIndex: ''
-        archiveRoot: ''
-        localConfigFile: ''

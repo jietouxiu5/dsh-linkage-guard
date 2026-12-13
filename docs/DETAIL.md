@@ -16,8 +16,7 @@
 
 - **状态工具条**：状态胶囊（待检查、已通过、发现问题、已豁免、空闲）、上次检查时间、通过 / 豁免 / 未结算计数，右侧是「刷新」与「运行机械扫描」；
 - **机械扫描结果**：点「运行机械扫描」后出现在检查项上方，可复制或关闭；
-- **归档卡片**：面板打开或点「刷新」时只读读取最新 `sessions\index.jsonl`，显示任务名标题、会话 id、时间、副本路径、大小、文件/哈希/meta 状态；不生成待检查项，也不要求结算；
-- **检查项**：两列自适应卡片，左侧色条表示结论（通过、问题、无此类改动、未登记），证据最多三行，超出省略；七项含「归档」；
+- **检查项**：两列自适应卡片，左侧色条表示结论（通过、问题、无此类改动、未登记），证据最多三行，超出省略；默认六项；
 - **待检查的改动**：文件清单（增删行数）、触发工具、已提醒次数；
 - **历史**：最近的通过、豁免、未结算记录。
 
@@ -46,7 +45,7 @@
 
 ## 检查项与裁剪
 
-默认七项：`same-spots`、`reverse`、`persistence`、`index`、`archive`、`docs`、`regression`。行 config 的 `items` 数组可以只留需要的几项，例如：
+默认六项：`same-spots`、`reverse`、`persistence`、`index`、`docs`、`regression`。行 config 的 `items` 数组可以只留需要的几项，例如：
 
 ```yaml
 items:
@@ -58,7 +57,7 @@ items:
 
 留空或写错 id 时回退到全部默认项，避免把检查意外关光。
 
-`index` 项只查配置的 `knowledgeRoot`：读它的 `data/vault` 与 `data/index/brain.db`，存在就对比正文与索引的修改时间；不配置或不存在就退回扫工作目录的构建产物目录与锁文件。`archive` 项只在配置 `archiveIndex` 后读取归档索引，未配置时显示未配置并跳过。两条路都会给出可用结果，不会输出「跳过」。
+`index` 项只查配置的 `knowledgeRoot`：读它的 `data/vault` 与 `data/index/brain.db`，存在就对比正文与索引的修改时间；不配置或不存在就退回扫工作目录的构建产物目录与锁文件。两条路都会给出可用结果，不会输出「跳过」。
 
 ## 强制机制的边界
 
@@ -73,7 +72,7 @@ items:
 
 `scanRoots` 把额外目录或文件纳入关键词扫描；`consistencyRules` 提供通用一致性检查（根、扩展名、禁止词、必需词），插件不内置任何项目词汇。两者都在 `run` 的输出里给证据，不新增检查项。
 
-`knowledgeRoot`、`archiveIndex`、`archiveRoot` 默认都为空，发布包不假设任何项目。个人覆盖写在 `DSH_HOME/storages/linkage-guard/local.json`，加载时与包内配置合并；这个文件不进入发布包。相对 `knowledgeRoot` / `archiveRoot` 按 `DSH_HOME` 父目录解析，`scanRoots` 与规则 `roots` 按 cwd 解析。
+`knowledgeRoot` 默认空；配置后才检查对应知识库。`scanRoots` 与规则 `roots` 按 cwd 解析，`knowledgeRoot` 按 `DSH_HOME` 父目录解析。
 
 ## 与提示词的关系
 
