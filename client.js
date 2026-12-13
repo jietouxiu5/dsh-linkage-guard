@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     const zh = {
       panel: '联动检查',
       title: '联动检查',
-      intro: '改动之后强制走完检查项：同类展示点、反向逻辑、持久化、索引缓存、文档配置、回归。没结算时运行时会提醒。',
+      intro: '改动之后强制走完检查项：同类展示点、反向逻辑、持久化、索引缓存、归档、文档配置、回归。没结算时运行时会提醒。',
       status: '状态',
       statusPending: '待检查',
       statusPassed: '已通过',
@@ -38,6 +38,17 @@ window.__ModuleLoader__.load({
       run: '运行机械扫描',
       running: '扫描中',
       refresh: '刷新',
+      archiveTitle: '归档',
+      archiveCount: '条',
+      archiveNone: '还没有归档会话',
+      archiveSession: '会话',
+      archiveCopy: '副本',
+      archiveFileOk: '文件在',
+      archiveFileBad: '文件缺失',
+      archiveHashOk: '哈希匹配',
+      archiveHashBad: '哈希不符',
+      archiveMetaOk: 'meta 在',
+      archiveMetaBad: 'meta 缺失',
       copy: '复制',
       copied: '已复制',
       six: '检查项',
@@ -72,6 +83,7 @@ window.__ModuleLoader__.load({
       'item-reverse': '反向逻辑',
       'item-persistence': '持久化',
       'item-index': '索引与缓存',
+      'item-archive': '归档',
       'item-docs': '文档与配置',
       'item-regression': '回归',
       changes: '改动',
@@ -81,7 +93,7 @@ window.__ModuleLoader__.load({
     const en = {
       panel: 'Linkage check',
       title: 'Linkage check',
-      intro: 'Checklist after every change: same spots, inverse logic, persistence, index cache, docs config, regression. The runtime nudges you while one is unsettled.',
+      intro: 'Checklist after every change: same spots, inverse logic, persistence, index cache, archive, docs config, regression. The runtime nudges you while one is unsettled.',
       status: 'Status',
       statusPending: 'Pending',
       statusPassed: 'Passed',
@@ -97,6 +109,17 @@ window.__ModuleLoader__.load({
       run: 'Run mechanical scan',
       running: 'Scanning',
       refresh: 'Refresh',
+      archiveTitle: 'Archive',
+      archiveCount: 'items',
+      archiveNone: 'No archived sessions yet',
+      archiveSession: 'Session',
+      archiveCopy: 'Copy',
+      archiveFileOk: 'File present',
+      archiveFileBad: 'File missing',
+      archiveHashOk: 'Hash matches',
+      archiveHashBad: 'Hash mismatch',
+      archiveMetaOk: 'meta present',
+      archiveMetaBad: 'meta missing',
       copy: 'Copy',
       copied: 'Copied',
       six: 'Checklist',
@@ -131,6 +154,7 @@ window.__ModuleLoader__.load({
       'item-reverse': 'Inverse logic',
       'item-persistence': 'Persistence',
       'item-index': 'Index and cache',
+      'item-archive': 'Archive',
       'item-docs': 'Docs and config',
       'item-regression': 'Regression',
       changes: 'Changes',
@@ -237,6 +261,9 @@ window.__ModuleLoader__.load({
       }
 
       .lg2-block { display: flex; flex-direction: column; gap: 8px; }
+      .lg2-archive { display: flex; flex-direction: column; gap: 6px; }
+      .lg2-archive-title { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+      .lg2-archive .lg2-evidence { margin: 0; overflow-wrap: anywhere; }
       .lg2-block-head {
         display: flex;
         align-items: baseline;
@@ -662,7 +689,7 @@ window.__ModuleLoader__.load({
       const filesBlock = h('section', { key: 'files', className: 'lg2-block' }, [
         h('div', { key: 'head', className: 'lg2-block-head' }, [
           h('strong', { key: 'name' }, t('changes')),
-          h('span', { key: 'meta' }, `${pendingFiles.length} · ${payload?.pending?.tools?.length ? payload.pending.tools.join('、') : '—'}`),
+          h('span', { key: 'meta' }, `${pendingFiles.length} · ${payload?.pending?.tools?.length ? payload.pending.tools.join('、') : '无'}`),
         ]),
         pendingFiles.length === 0
           ? h('p', { key: 'empty', className: 'lg2-empty' }, t('noPending'))
@@ -742,9 +769,36 @@ window.__ModuleLoader__.load({
           })),
       ])
 
+      const archive = payload?.archive ?? null
+      const archiveOkColor = 'var(--dsw-alias-state-success-primary)'
+      const archiveBadColor = 'var(--dsw-alias-state-danger-primary)'
+      const archiveBlock = payload === null ? null : h('section', { key: 'archive', className: 'lg2-block' }, [
+        h('div', { key: 'head', className: 'lg2-block-head' }, [
+          h('strong', { key: 'name' }, t('archiveTitle')),
+          h('span', { key: 'count' }, `${archive?.count ?? 0} ${t('archiveCount')}`),
+        ]),
+        archive?.error
+          ? h('p', { key: 'error', className: 'lg2-empty' }, archive.error)
+          : !archive?.latest
+            ? h('p', { key: 'empty', className: 'lg2-empty' }, t('archiveNone'))
+            : h('div', { key: 'body', className: 'lg2-archive' }, [
+              h('div', { key: 'title', className: 'lg2-archive-title' }, archive.latest.title || archive.latest.id || ''),
+              h('p', { key: 'session', className: 'lg2-evidence' }, `${t('archiveSession')}：${archive.latest.id || '无'}`),
+              h('p', { key: 'copy', className: 'lg2-evidence' }, `${t('archiveCopy')}：${archive.latest.path || '无'}`),
+              h('div', { key: 'chips', className: 'lg2-files' }, [
+                h('span', { key: 'time', className: 'lg2-chip' }, h('span', null, timeText(archive.latest.archivedAt))),
+                h('span', { key: 'size', className: 'lg2-chip' }, h('span', null, `${archive.latest.bytes || '?'}B`)),
+                h('span', { key: 'file', className: 'lg2-chip' }, h('em', { style: { color: archive.fileOk ? archiveOkColor : archiveBadColor } }, archive.fileOk ? t('archiveFileOk') : t('archiveFileBad'))),
+                h('span', { key: 'hash', className: 'lg2-chip' }, h('em', { style: { color: archive.hashOk ? archiveOkColor : archiveBadColor } }, archive.hashOk ? t('archiveHashOk') : t('archiveHashBad'))),
+                h('span', { key: 'meta', className: 'lg2-chip' }, h('em', { style: { color: archive.metaOk ? archiveOkColor : archiveBadColor } }, archive.metaOk ? t('archiveMetaOk') : t('archiveMetaBad'))),
+              ]),
+            ]),
+      ])
+
       return h('div', { className: 'lg2-page' }, h('div', { className: 'lg2-column' }, [
         hero,
         scanBlock,
+        archiveBlock,
         checklist,
         filesBlock,
         historyBlock,

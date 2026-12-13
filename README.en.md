@@ -25,7 +25,7 @@ This plugin moves the rule into the host layer: a file write registers the chang
 4. **Settle**: `record` settles automatically once every enabled item is recorded; `finish` remains for step-by-step recording. A failed item enters a repairing state; turn-stopping steers the model back to fix it, and it must re-run, re-record and pass before the turn can close; the round limit releases it.
 5. **Trail**: passes, waivers and missed turns go to the panel history and `$DSH_HOME/storages/linkage-guard/history.json`.
 
-## The six checks
+## The seven checks
 
 All enabled by default; trim them with the `items` config key.
 
@@ -34,7 +34,8 @@ All enabled by default; trim them with the `items` config key.
 | `same-spots` | Same spots / same source | Keyword hits in the working directory: stale field names, paths, copy |
 | `reverse` | Inverse logic | `git status` and `git diff --stat`; non-git dirs state "cannot be verified mechanically" |
 | `persistence` | Persistence | Existence, size, mtime, sha256 of changed files |
-| `index` | Index and cache | Vault vs index timestamps when a knowledge base exists; otherwise build artifacts and lockfiles |
+| `index` | Index and cache | Vault vs index timestamps when a knowledge base exists: the new NeuralNetwork store (`NeuralNetwork/data/vault` and `data/index/brain.db`) only; otherwise build artifacts and lockfiles |
+| `archive` | Archive | Reads `NeuralNetwork/sessions/index.jsonl` and shows the latest session id, title, archive time, copy size, sha256, and meta status |
 | `docs` | Docs and config | Double links and relative links in changed Markdown |
 | `regression` | Regression | Available test or verification scripts in `package.json` |
 
@@ -69,7 +70,7 @@ Restart or reload the page when DSH asks.
 - Existence, size, mtime, first 16 hex chars of sha256 for changed files
 - Keyword hit counts and samples in the working directory
 - Double-link and relative-link integrity of changed Markdown
-- Knowledge-base index timestamps, or build-artifact and lockfile timestamps
+- Knowledge-base content and index timestamps (new store only), or build-artifact and lockfile timestamps
 - `git status --porcelain` and `git diff --stat` (non-git dirs state the limitation)
 - Available test or verification scripts in `package.json`
 
@@ -88,7 +89,7 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Disable the whole guard |
-| `items` | all six | Enabled check ids; empty or unknown falls back to all |
+| `items` | all seven | Enabled check ids; empty or unknown falls back to all |
 | `maxNudges` | `2` | Reminders per turn, 0 registers without nudging |
 | `writeTools` | `write`, `edit`, `apply_patch`, `notebook_edit` | Tools treated as writes |
 | `commandTools` | `pwsh`, `bash`, `shell`, `terminal` | Command tools inspected for write traces |
@@ -104,6 +105,7 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 | `testsTimeoutMs` | `180000` | Timeout for the test selection command |
 | `maxRepairRounds` | `3` | Repair rounds after a failed check before releasing the turn |
 | `maxRepairNudges` | `2` | Repair reminders per round |
+| `knowledgeRoot` | empty (auto) | Knowledge-store directory name; defaults to `NeuralNetwork` |
 | `historyLimit` | `20` | History entries kept per session |
 
 ## Limitations

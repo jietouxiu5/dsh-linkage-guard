@@ -34,6 +34,7 @@ const ITEMS = [
   { id: 'reverse', label: '反向逻辑' },
   { id: 'persistence', label: '持久化' },
   { id: 'index', label: '索引与缓存' },
+  { id: 'archive', label: '归档' },
   { id: 'docs', label: '文档与配置' },
   { id: 'regression', label: '回归' },
 ]
@@ -70,6 +71,7 @@ const DEFAULTS = {
   testsTimeoutMs: 180000,
   maxRepairRounds: 3,
   maxRepairNudges: 2,
+  knowledgeRoot: '',
 }
 
 /** 命令里出现这些痕迹时，认为它可能落盘。宁可多提醒一次，也不要漏掉改动。 */
@@ -130,6 +132,9 @@ function normalizeConfig(raw) {
     testsTimeoutMs: positiveInt(pick('testsTimeoutMs', DEFAULTS.testsTimeoutMs), DEFAULTS.testsTimeoutMs, 1000),
     maxRepairRounds: positiveInt(pick('maxRepairRounds', DEFAULTS.maxRepairRounds), DEFAULTS.maxRepairRounds, 1),
     maxRepairNudges: positiveInt(pick('maxRepairNudges', DEFAULTS.maxRepairNudges), DEFAULTS.maxRepairNudges, 0),
+    knowledgeRoot: typeof pick('knowledgeRoot', DEFAULTS.knowledgeRoot) === 'string'
+      ? pick('knowledgeRoot', DEFAULTS.knowledgeRoot).trim()
+      : '',
   }
 }
 
@@ -365,19 +370,36 @@ async function markdownLinkCheck(root, files) {
 const BUILD_DIRS = ['dist', 'build', 'out', '.next', '.nuxt', '.cache', 'coverage', 'target', 'node_modules/.cache']
 const LOCK_FILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'Cargo.lock', 'poetry.lock', 'uv.lock']
 
+/** 知识库布局：只认新神经网络库。 */
+const KNOWLEDGE_LAYOUTS = [
+  { root: 'NeuralNetwork', vault: ['data', 'vault'], db: ['data', 'index', 'brain.db'] },
+]
+
 /**
  * 索引与缓存检查。
- * 先看知识库（$DSH_HOME/../Knowledge/vault 与 .index/memory.db）；没有就退回通用扫法：
- * 工作目录里的构建产物目录与锁文件。两条路都给可用结果，不再输出「跳过」。
+ * 先看新库 NeuralNetwork/data/vault 与 data/index/brain.db；没有就退回通用扫法：
+ * 工作目录里的构建产物目录与锁文件。
  */
-async function indexCheck(cwd) {
+export async function indexCheck(cwd, opts = {}) {
   const base = path.dirname(dshHome())
-  const vault = path.join(base, 'Knowledge', 'vault')
-  const db = path.join(base, 'Knowledge', '.index', 'memory.db')
-  if (fs.existsSync(vault) && fs.existsSync(db)) {
+  const layouts = opts.knowledgeRoot
+    ? [
+        { root: opts.knowledgeRoot, vault: ['data', 'vault'], db: ['data', 'index', 'brain.db'] },
+      ]
+    : KNOWLEDGE_LAYOUTS
+  let picked = null
+  for (const layout of layouts) {
+    const vault = path.join(base, layout.root, ...layout.vault)
+    const db = path.join(base, layout.root, ...layout.db)
+    if (fs.existsSync(vault) && fs.existsSync(db)) {
+      picked = { vault, db, root: layout.root }
+      break
+    }
+  }
+  if (picked !== null) {
     let newest = 0
     let newestFile = ''
-    const queue = [vault]
+    const queue = [picked.vault]
     let count = 0
     while (queue.length > 0 && count < 8000) {
       const dir = queue.shift()
@@ -406,9 +428,10 @@ async function indexCheck(cwd) {
         }
       }
     }
-    const dbStat = await fsp.stat(db)
+    const dbStat = await fsp.stat(picked.db)
     return {
       kind: 'knowledge',
+      root: picked.root,
       newest,
       newestFile,
       dbTime: dbStat.mtimeMs,
@@ -436,6 +459,55 @@ async function indexCheck(cwd) {
     }
   }
   return { kind: 'generic', artifacts, locks }
+}
+
+/** 插件会话归档：读 index.jsonl，显示最新条目，并核对文件大小、哈希与 meta。 */
+async function archiveCheck() {
+  const base = path.dirname(dshHome())
+  const index = path.join(base, 'NeuralNetwork', 'sessions', 'index.jsonl')
+  if (!fs.existsSync(index)) {
+    return { ok: false, count: 0, duplicates: 0, invalid: 0, latest: null, error: '归档索引不存在: ' + index }
+  }
+  const rows = []
+  let invalid = 0
+  const seen = new Set()
+  for (const line of (await fsp.readFile(index, 'utf8')).split(/\r?\n/)) {
+    if (!line.trim()) continue
+    try {
+      const item = JSON.parse(line)
+      if (item.id) {
+        if (seen.has(item.id)) invalid++
+        seen.add(item.id)
+      }
+      rows.push(item)
+    } catch {
+      invalid++
+    }
+  }
+  rows.sort((a, b) => (Date.parse(a.archivedAt) || 0) - (Date.parse(b.archivedAt) || 0))
+  const latest = rows[rows.length - 1] || null
+  let fileOk = false
+  let hashOk = false
+  let metaOk = false
+  if (latest && latest.path) {
+    const full = path.join(base, 'NeuralNetwork', latest.path)
+    if (fs.existsSync(full)) {
+      const stat = await fsp.stat(full)
+      fileOk = !latest.bytes || stat.size === latest.bytes
+      if (latest.sha256) hashOk = (await hashFile(full)) === latest.sha256.slice(0, 16)
+      metaOk = fs.existsSync(path.join(path.dirname(full), 'meta.json'))
+    }
+  }
+  return {
+    ok: rows.length > 0 && invalid === 0 && fileOk && hashOk && metaOk,
+    count: rows.length,
+    duplicates: invalid,
+    latest,
+    fileOk,
+    hashOk,
+    metaOk,
+    error: null,
+  }
 }
 
 function packageScripts(cwd) {
@@ -537,7 +609,7 @@ async function buildScan(ctx, agent, state, opts, input) {
   }
 
   const links = await markdownLinkCheck(cwd, files.map((file) => path.resolve(cwd, file)))
-  lines.push('### ⑤ 文档与配置：Markdown 引用完整性')
+  lines.push('### ⑥ 文档与配置：Markdown 引用完整性')
   if (links.checked.length === 0) {
     lines.push('改动文件里没有 Markdown，跳过双链与相对链接检查。')
   } else {
@@ -549,12 +621,12 @@ async function buildScan(ctx, agent, state, opts, input) {
   }
   lines.push('')
 
-  const index = await indexCheck(cwd)
+  const index = await indexCheck(cwd, opts)
   lines.push('### ④ 索引与缓存')
   if (index.kind === 'knowledge') {
-    lines.push(`vault 最新文件：${index.newestFile}（${fmtTime(index.newest)}，共 ${index.vaultFiles} 篇）`)
+    lines.push(`知识库（${index.root}）最新文件：${index.newestFile}（${fmtTime(index.newest)}，共 ${index.vaultFiles} 篇）`)
     lines.push(`索引文件时间：${fmtTime(index.dbTime)}`)
-    lines.push(index.stale ? '结论：索引落后于 vault，需要 reindex。' : '结论：索引不早于 vault，无需重建。')
+    lines.push(index.stale ? '结论：索引落后于正文，需要重建索引（nn reindex --rebuild）。' : '结论：索引不早于正文，无需重建。')
   } else {
     const parts = []
     if (index.artifacts.length > 0) {
@@ -569,6 +641,24 @@ async function buildScan(ctx, agent, state, opts, input) {
       lines.push(...parts)
       lines.push('结论：产物或锁文件若与源码不一致，需要重新构建或提交；一致则记录为已核对。')
     }
+  }
+  lines.push('')
+
+  const archive = await archiveCheck()
+  lines.push('### ⑤ 归档')
+  if (archive.error) {
+    lines.push(archive.error)
+  } else if (archive.count === 0) {
+    lines.push('归档索引为空，没有可显示的会话。')
+  } else {
+    const latest = archive.latest
+    lines.push(`归档会话 ${archive.count} 条${archive.duplicates ? `，索引异常 ${archive.duplicates} 条` : ''}。`)
+    if (latest) {
+      const at = Number.isNaN(Date.parse(latest.archivedAt)) ? latest.archivedAt : fmtTime(Date.parse(latest.archivedAt))
+      lines.push(`最新：${latest.title || '无标题'}｜会话 ${latest.id || '无 id'}｜${at}｜${latest.bytes || '?'}B`)
+      lines.push(`副本：${latest.path || '无 path'}｜文件${archive.fileOk ? '在' : '缺失/大小不符'}｜哈希${archive.hashOk ? '匹配' : '不符/未校验'}｜meta${archive.metaOk ? '在' : '缺失'}`)
+    }
+    if (!archive.ok) lines.push('结论：最新归档副本不完整，需要重新检查复制与索引。')
   }
   lines.push('')
 
@@ -590,7 +680,7 @@ async function buildScan(ctx, agent, state, opts, input) {
   lines.push('')
 
   const scripts = packageScripts(cwd)
-  lines.push('### ⑥ 回归：可用的校验脚本')
+  lines.push('### ⑦ 回归：可用的校验脚本')
   if (scripts.length === 0) {
     lines.push('没有发现 package.json 里的测试或校验脚本。请说明本轮改动的回归方式，或明确「无法机械验证」及其依据。')
   } else {
@@ -753,7 +843,7 @@ function lastResultText(state) {
   return lines.join('\n')
 }
 
-function panelPayload(ctx, agent, state, opts) {
+async function panelPayload(ctx, agent, state, opts) {
   const cwd = workingDirectoryOf(ctx, agent)
   const pending = state.pending === null ? null : {
     turn: state.pending.turn,
@@ -768,6 +858,7 @@ function panelPayload(ctx, agent, state, opts) {
   return {
     sessionId: agent.id,
     cwd,
+    archive: await archiveCheck(),
     status: state.pending === null ? (state.repair !== null ? 'repairing' : 'idle') : state.pending.settled ? 'checked' : 'pending',
     pending,
     repair: state.repair,
@@ -1238,7 +1329,7 @@ export function apply(ctx, config) {
       const action = head === '' ? 'status' : head.toLowerCase()
       if (action === 'panel') {
         const state = ensureState(agent)
-        return { kind: 'success', text: JSON.stringify(panelPayload(ctx, agent, state, opts)) }
+        return { kind: 'success', text: JSON.stringify(await panelPayload(ctx, agent, state, opts)) }
       }
       if (action === 'check') {
         const outcome = await runAction(ctx, agent, { action: 'run', files: rest }, opts)
@@ -1295,7 +1386,7 @@ export function apply(ctx, config) {
         },
         items: {
           type: 'array',
-          description: 'record 的检查项登记。id 用注册的检查项（same-spots、reverse、persistence、index、docs、regression）；finish 只校验配置 items 里启用的项。',
+          description: 'record 的检查项登记。id 用注册的检查项（same-spots、reverse、persistence、index、archive、docs、regression）；finish 只校验配置 items 里启用的项。',
           items: {
             type: 'object',
             additionalProperties: false,

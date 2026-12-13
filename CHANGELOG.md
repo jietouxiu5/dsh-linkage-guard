@@ -1,5 +1,22 @@
 # 变更记录 / Changelog
 
+## 0.9.5（2026-12-09）
+
+- 新增第七项检查「归档」：读 `NeuralNetwork/sessions/index.jsonl`，核对最新条目的副本文件、大小、哈希与 meta；面板同步显示归档卡片，可被 `items` 裁剪。
+- Add the seventh check `archive`: it reads `NeuralNetwork/sessions/index.jsonl` and verifies the latest copy's file, size, hash and meta, with a matching panel card.
+- 索引检查只读新神经网络库，旧 `Knowledge` 库不再回退（它已归档只读）。
+- The index check now reads only the new NeuralNetwork store; the legacy Knowledge store is no longer consulted as a fallback.
+
+## 0.9.0（2026-12-09）
+
+- 适配新神经网络知识库：索引检查优先看 `NeuralNetwork/data/vault` 与 `data/index/brain.db`，旧 `Knowledge` 库作为回退（2026-12-08 起归档只读）。
+- 索引段落结论改为「正文」，落后时按库类型提示重建命令（新库 `nn reindex --rebuild`）。
+- 新增配置 `knowledgeRoot`（默认自动检测），迁移到其他目录名时用于覆盖。
+- 新增 `test/knowledge.test.mjs` 两个测试：新库优先、两套库都不存在时回退构建产物。
+- Adapt to the new NeuralNetwork knowledge store: the index check reads `NeuralNetwork/data/vault` and `data/index/brain.db` first, with the legacy `Knowledge` store as a fallback.
+- The index verdict now speaks about content, and a stale index names the right rebuild command.
+- New `knowledgeRoot` config key for overriding the store directory name.
+
 ## 0.8.0（2026-12-08）
 
 - 新增修复闭环：结算发现失败项时进入「待修复」状态，回合收尾用 steer 把模型拉回来修复，修完必须重新 run → record → finish 并通过才算结束，不再「报完问题就不管」。

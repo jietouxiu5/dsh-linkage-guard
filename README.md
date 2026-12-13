@@ -25,7 +25,7 @@
 4. **结算**：`record` 一次登记齐全时自动结算并出报告；`finish` 留给分步登记。出现失败项时进入「待修复」状态，回合收尾会把模型拉回来修，修完必须重新 run、record、finish 并通过；超过修复轮次上限才放行。
 5. **留痕**：通过、豁免、未结算都写进面板历史与 `$DSH_HOME/storages/linkage-guard/history.json`。
 
-## 六项检查
+## 七项检查
 
 默认全开，可以用 `items` 裁剪。
 
@@ -34,7 +34,8 @@
 | `same-spots` | 同类展示点与同源问题 | 关键词在工作目录内的命中，查旧字段名、旧路径、旧文案有没有残留 |
 | `reverse` | 反向逻辑 | `git status` 与 `git diff --stat`；非 git 目录明确写「无法机械验证」 |
 | `persistence` | 持久化 | 改动文件的存在性、大小、mtime、sha256 |
-| `index` | 索引与缓存 | 有知识库时对比 vault 与索引时间；没有就扫构建产物与锁文件 |
+| `index` | 索引与缓存 | 有知识库时对比正文与索引时间，只查新神经网络库（`NeuralNetwork/data/vault` 与 `data/index/brain.db`）；没有知识库就扫构建产物与锁文件 |
+| `archive` | 归档 | 读 `NeuralNetwork/sessions/index.jsonl`，显示最新会话 id、标题、归档时间、副本大小、sha256 与 meta 是否完整 |
 | `docs` | 文档与配置 | 改动 Markdown 的双链与相对链接完整性 |
 | `regression` | 回归 | `package.json` 里可用的测试或校验脚本 |
 
@@ -56,7 +57,7 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 
 | 入口 | 位置 | 用途 |
 |---|---|---|
-| 会话视图 | 会话头部 View 标签「联动检查」 | 看状态、待检查文件、六项证据、历史；手动扫描；补检查 |
+| 会话视图 | 会话头部 View 标签「联动检查」 | 看状态、待检查文件、七项证据、历史；归档卡片随打开或刷新只读更新；手动扫描；补检查 |
 | 工具 `linkage_check` | 模型调用 | status、run、record、finish、waive、history |
 | 命令 `/linkage` | 输入框 | status、panel、check、waive、recheck、recheck-all、history |
 
@@ -69,7 +70,7 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 - 改动文件的存在性、大小、mtime、sha256 前 16 位
 - 关键词在工作目录内的命中文件数与样例
 - 改动 Markdown 的双链与相对链接完整性
-- 知识库索引时间，或构建产物与锁文件时间
+- 知识库正文与索引时间（只查新库），或构建产物与锁文件时间
 - `git status --porcelain` 与 `git diff --stat`（非 git 目录会明确说明无法机械验证）
 - `package.json` 里可用的测试或校验脚本
 
@@ -88,7 +89,7 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | `true` | 关掉后整个守卫不激活 |
-| `items` | 全部六项 | 启用的检查项 id 数组；留空或写错时回退到全部 |
+| `items` | 全部七项 | 启用的检查项 id 数组；留空或写错时回退到全部 |
 | `maxNudges` | `2` | 每轮最多提醒几次，0 表示只登记不提醒 |
 | `writeTools` | `write`、`edit`、`apply_patch`、`notebook_edit` | 视为写操作的工具有哪些 |
 | `commandTools` | `pwsh`、`bash`、`shell`、`terminal` | 用命令文本判断是否可能落盘 |
@@ -104,6 +105,7 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 | `testsTimeoutMs` | `180000` | 测试选择命令的超时 |
 | `maxRepairRounds` | `3` | 检查失败后最多自动拉回修复几轮，超过后放行并标记未修复 |
 | `maxRepairNudges` | `2` | 每一轮修复最多提醒几次 |
+| `knowledgeRoot` | 空（自动） | 知识库目录名，默认 `NeuralNetwork` |
 | `historyLimit` | `20` | 每个会话保留多少条历史 |
 
 ## 限制
