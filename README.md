@@ -13,18 +13,13 @@
 
 **语言**：[中文](README.md) · [English](README.en.md)
 
-## 0.11.0 亮点
+## 功能
 
-- **发布版不再假设项目**：`knowledgeRoot`、`archiveIndex`、`archiveRoot` 默认关闭，不会把作者本机的 `NeuralNetwork` 带出去。
-- **自用配置独立**：个人集成写到 `DSH_HOME/storages/linkage-guard/local.json`，加载时合并，本地优先。
-- **跨根检查**：`scanRoots` 把工作区外的目录或文件纳入关键词扫描，改动文件在外部时也会自动加入。
-- **可配置一致性规则**：`consistencyRules` 支持 `roots`、`extensions`、`forbid`、`require`，规则命中直接出现在 `run` 的输出里。
-- **索引与归档可选**：只有配置了知识库或归档索引才启用，未配置时明确显示未配置或走通用回退。
-
-| 模式 | 包内配置 | 个人集成 |
-|---|---|---|
-| 发布版 | 全部为空，不假设项目 | 不包含 |
-| 自用版 | 仍为空 | `local.json` 指向自己的知识库、归档和规则 |
+- **检查项可配置**：`same-spots`、`reverse`、`persistence`、`index`、`archive`、`docs`、`regression` 七项，可按项目用 `items` 裁剪。
+- **跨根扫描**：`scanRoots` 把工作区外的目录或文件纳入关键词扫描，改到外部文件时也会自动加入。
+- **一致性规则**：`consistencyRules` 支持 `roots`、`extensions`、`forbid`、`require`，规则命中直接出现在 `run` 的输出里。
+- **可选知识库与归档检查**：配置 `knowledgeRoot`、`archiveIndex`、`archiveRoot` 后启用；未配置时走通用回退或明确显示未配置。
+- **证据留痕与修复闭环**：`run` 给出机械扫描证据，`record` 登记结论，失败项会被回合收尾拉回修复，直到重新结算通过或达到修复上限。
 
 ## 为什么需要它
 
@@ -125,7 +120,6 @@ dsh plugin --profile <profile> add github:jietouxiu5/dsh-linkage-guard
 | `knowledgeRoot` | 空（禁用） | 知识库目录名；配置后才检查它的 `data/vault` 与 `data/index/brain.db` |
 | `archiveIndex` | 空（禁用） | 归档索引文件；相对路径按 `DSH_HOME` 的父目录解析，也可写绝对路径 |
 | `archiveRoot` | 空（自动） | 归档副本根目录；不填时取索引文件上两级 |
-| `localConfigFile` | 空（默认位置） | 本地覆盖配置；默认 `DSH_HOME/storages/linkage-guard/local.json` |
 | `historyLimit` | `20` | 每个会话保留多少条历史 |
 
 `scanRoots` 和 `consistencyRules` 是通用能力，插件不认识任何业务词。示例：
@@ -147,29 +141,9 @@ consistencyRules:
 
 `run` 会多出一节「一致性规则（自定义）」；违反禁止词或缺少必需词时列出文件和词。规则命中要写进 `same-spots` 或 `docs` 的证据里，不会自动替你登记检查项。
 
-### 发布版与本地配置
+### 可选检查
 
-包里的 `cordis.patch.yml` 保持通用：`knowledgeRoot`、`archiveIndex`、`archiveRoot` 默认都为空，不会假设任何项目。安装后可以在 `DSH_HOME/storages/linkage-guard/local.json` 写本地覆盖，这个文件不属于发布包：
-
-```json
-{
-  "knowledgeRoot": "MyStore",
-  "archiveRoot": "MyStore",
-  "archiveIndex": "MyStore/sessions/index.jsonl",
-  "scanRoots": ["../shared"],
-  "consistencyRules": [
-    {
-      "id": "contract",
-      "roots": ["../shared"],
-      "extensions": [".md"],
-      "forbid": ["旧接口名"],
-      "require": ["新接口名"]
-    }
-  ]
-}
-```
-
-本地配置在插件加载时合并，优先级高于包内配置；改完需要重载插件。`knowledgeRoot` 和 `archiveRoot` 的相对路径按 `DSH_HOME` 的父目录解析，`scanRoots` 与一致性规则的 `roots` 按当前 cwd 解析。
+`index` 和 `archive` 默认不启用。需要知识库检查时，在配置里填 `knowledgeRoot`；需要归档检查时，填 `archiveIndex` 和 `archiveRoot`。路径解析规则已写在上面的配置表里。
 
 ## 限制
 

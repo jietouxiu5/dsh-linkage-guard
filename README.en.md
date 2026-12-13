@@ -13,18 +13,13 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin. Af
 
 **Language**: [English](README.en.md) · [中文](README.md)
 
-## What's new in 0.11.0
+## Features
 
-- **No project assumptions in the published package**: `knowledgeRoot`, `archiveIndex`, and `archiveRoot` are off by default, so the author's `NeuralNetwork` paths are not shipped to anyone else.
-- **Personal config stays local**: put integrations in `DSH_HOME/storages/linkage-guard/local.json`; it is merged at load time and wins over the package config.
+- **Configurable checks**: `same-spots`, `reverse`, `persistence`, `index`, `archive`, `docs`, and `regression`; trim them with `items`.
 - **Cross-root scans**: `scanRoots` brings directories or files outside the workspace into keyword scans; explicitly passed external files are included automatically.
-- **Configurable consistency rules**: `consistencyRules` supports `roots`, `extensions`, `forbid`, and `require`; results appear in `run`.
-- **Optional index and archive checks**: they activate only when a knowledge store or archive index is configured.
-
-| Mode | Package config | Personal integration |
-|---|---|---|
-| Published | Empty, no project assumptions | Not included |
-| Self-hosted | Still empty | `local.json` points at your store, archive, and rules |
+- **Consistency rules**: `consistencyRules` supports `roots`, `extensions`, `forbid`, and `require`; results appear in `run`.
+- **Optional knowledge and archive checks**: enable them with `knowledgeRoot`, `archiveIndex`, and `archiveRoot`; otherwise the generic fallback or an explicit "not configured" result is shown.
+- **Evidence and repair loop**: `run` produces mechanical evidence, `record` settles each item, and failed items are steered back until they pass or the repair limit is reached.
 
 ## Why it exists
 
@@ -125,7 +120,6 @@ Edit the `config` of the `linkage-guard` row in the profile's `cordis.patch.yml`
 | `knowledgeRoot` | empty (disabled) | Knowledge-store directory name; enables checking its `data/vault` and `data/index/brain.db` |
 | `archiveIndex` | empty (disabled) | Archive index file; relative paths resolve from the parent of `DSH_HOME`, absolute paths are allowed |
 | `archiveRoot` | empty (auto) | Root for archived copies; defaults to two levels above the index |
-| `localConfigFile` | empty (default location) | Local override file; defaults to `DSH_HOME/storages/linkage-guard/local.json` |
 | `historyLimit` | `20` | History entries kept per session |
 
 `scanRoots` and `consistencyRules` are generic: the plugin does not know any project vocabulary. Example:
@@ -147,29 +141,9 @@ consistencyRules:
 
 `run` adds a "Consistency rules" section with file and token hits. Copy the result into `same-spots` or `docs` evidence; it does not create a checklist item automatically.
 
-### Published package and local configuration
+### Optional checks
 
-The package's `cordis.patch.yml` stays generic: `knowledgeRoot`, `archiveIndex`, and `archiveRoot` are empty and assume no project. After installation, put local overrides in `DSH_HOME/storages/linkage-guard/local.json`; that file is not part of the published package:
-
-```json
-{
-  "knowledgeRoot": "MyStore",
-  "archiveRoot": "MyStore",
-  "archiveIndex": "MyStore/sessions/index.jsonl",
-  "scanRoots": ["../shared"],
-  "consistencyRules": [
-    {
-      "id": "contract",
-      "roots": ["../shared"],
-      "extensions": [".md"],
-      "forbid": ["oldApiName"],
-      "require": ["newApiName"]
-    }
-  ]
-}
-```
-
-Local configuration is merged at load time and wins over the package config. Reload the plugin after editing it. Relative `knowledgeRoot` and `archiveRoot` paths resolve from the parent of `DSH_HOME`; `scanRoots` and consistency-rule `roots` resolve from cwd.
+`index` and `archive` are off by default. Set `knowledgeRoot` for the knowledge-store check; set `archiveIndex` and `archiveRoot` for the archive check. Path resolution is documented in the configuration table above.
 
 ## Limitations
 
